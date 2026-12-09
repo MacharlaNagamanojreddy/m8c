@@ -36,8 +36,11 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-abp_user}:${POSTGRES_PASSWORD:-abp_password}@db:5432/${POSTGRES_DB:-agentic_automation}
       REDIS_URL: redis://redis:6379/0
       CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      # Trust X-Forwarded-For only from the compose network (nginx), so per-client rate limits
+      # see the real client address and a client cannot spoof it.
+      FORWARDED_ALLOW_IPS: 172.28.0.0/16
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +54,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
 
 volumes:
   pgdata:

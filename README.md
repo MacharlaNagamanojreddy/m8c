@@ -6,11 +6,13 @@ An AI platform that accepts business requests in natural language, plans the wor
 calls permitted tools, and **pauses for human approval** before any sensitive action,
 then resumes from durable state.
 
-> Status: **All 11 milestones built** — foundation, APIs, tools, planning, PostgreSQL-backed
-> LangGraph execution and recovery, human approval/resumption, reviewer/research agents, the
-> full dashboard UI, and security hardening. Tests use deterministic fakes for the LLM, search and
-> email. The real Anthropic, Tavily and SMTP integrations and `docker compose up` have **not** been
-> run end to end here (no keys; Docker is not installed on the build machine).
+> Status: **All 11 milestones built and verified end to end.** The full stack runs in Docker
+> (`docker compose up --build`, app on http://localhost:8080) and every workflow type was driven
+> through the real UI: research (real Tavily search, report with sources), email (real Gmail SMTP
+> send after a human approval), meeting prep and task management (real records created after
+> approval). Rejecting an approval runs nothing. The automated suite (255+ backend tests, 31
+> frontend tests, 55 live API and security checks) uses deterministic fakes and a scripted live run
+> that never sends real email.
 
 ## Completion checklist
 
@@ -99,7 +101,7 @@ then resumes from durable state.
 - **Glass UI refresh**: frosted translucent surfaces over an animated aurora, keycap-style buttons,
   lift-on-hover cards, and a pointer-reactive 3D scene (pure CSS) on the login and dashboard.
   Honours `prefers-reduced-motion` and `prefers-reduced-transparency`.
-- Tests: 153 backend, 27 frontend.
+- Tests: 255+ backend, 31 frontend (see Tests and checks).
 
 ### What Milestone 5 delivers
 
@@ -128,8 +130,8 @@ then resumes from durable state.
 - **UI redesign**: dark-first aurora glass with a light toggle, real WebGL scenes (three.js, lazy
   loaded: agent core hero and a particle field), motion (tilt cards, staggered entrances, sliding
   nav, count-up stats), with a CSS fallback when WebGL is unavailable.
-- The Claude provider is tested against a fake SDK client; it has not been run against the live API
-  in this environment.
+- The Claude provider is tested against a fake SDK client. The OpenRouter provider (free models)
+  was run live end to end; see "Free LLM setup" below.
 
 ### What Milestone 6 delivers
 
@@ -189,8 +191,9 @@ then resumes from durable state.
 ### What Milestone 11 delivers
 
 - This documentation, `docs/` (architecture with Mermaid diagrams, database, tools), the demo
-  walkthrough below, Dockerfiles, `docker-compose.yml` and CI config. **Docker/CI were written but
-  not executed in the build environment.**
+  walkthrough below, Dockerfiles, `docker-compose.yml` and CI config. Docker Compose was run
+  end to end (db, redis, backend, nginx frontend) and CI (ruff, pytest, tsc, vitest, build) passes
+  on GitHub Actions.
 
 ## Demo walkthrough
 
@@ -333,7 +336,23 @@ cp .env.example .env && cp backend/.env.example backend/.env
 docker compose up --build
 ```
 
-App: http://localhost:8080 · API docs: http://localhost:8000/docs
+App: http://localhost:8080 · API docs: http://localhost:8000/docs (published on 127.0.0.1 only).
+nginx forwards the real client address and the backend trusts it only from the compose network, so
+per-client rate limits are per person, not shared by everyone behind the proxy.
+
+## Free LLM setup
+
+No paid key is needed. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
+and a free model that supports JSON-schema output, for example
+`LLM_MODEL=meta/muse-ember-1.1:free` (fast and reliable in testing). `openrouter/free` picks a
+random model and is often slow or returns invalid JSON. Free models can be rate limited; the app
+reports that honestly ("The model is rate limited") instead of guessing. Every reply is requested
+with a strict JSON schema at temperature 0 and validated again in code.
+
+Optional real integrations: `SEARCH_PROVIDER=tavily` + `TAVILY_API_KEY`, and
+`EMAIL_PROVIDER=smtp` with `SMTP_*` settings (a Gmail app password works). Secrets live only in
+`backend/.env`, which is gitignored. Manual-review steps (`request_human_approval`) also pause the
+workflow: approving continues it, rejecting stops it, and the model never counts as an approver.
 
 ## Tests and checks
 
@@ -350,7 +369,7 @@ cd backend && ruff check . && ruff format --check . && pytest
 cd frontend && npm run build && npm test
 ```
 
-## API (so far)
+## API
 
 | Method | Path | Description |
 |---|---|---|
@@ -369,7 +388,6 @@ cd frontend && npm run build && npm test
 | GET | `/api/v1/workflows/{id}` | Detail with request, plan, result and ordered steps |
 | GET | `/api/v1/workflows/{id}/events` | Timeline, oldest first; `after_id` returns only newer events |
 | POST | `/api/v1/workflows/{id}/cancel` | Cancel; 409 `invalid_state` if already finished |
-
 | POST | `/api/v1/workflows/{id}/plan` | Planner agent proposes a plan (stored as steps; nothing runs). 409 not a draft, 503 no model, 502 no valid plan |
 | POST | `/api/v1/workflows/{id}/execute` | Run the plan through LangGraph; pauses at approval-gated steps. 409 unless a planned draft |
 | POST | `/api/v1/workflows/{id}/recover` | Resume a `running` workflow from its PostgreSQL checkpoint |
