@@ -9,7 +9,7 @@ describe("SplashIntro", () => {
   it("plays on every load and can be skipped with a click", async () => {
     render(<SplashIntro />);
     expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
-    expect(screen.getByAltText("M8C")).toHaveAttribute("src", "/logo.svg");
+    expect(screen.getByAltText("M8C")).toHaveAttribute("src", "/app-logo.png");
     fireEvent.click(screen.getByTestId("splash-intro"));
     await waitFor(() => expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument());
   });

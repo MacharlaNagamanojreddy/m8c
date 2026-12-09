@@ -6,8 +6,8 @@ import { canRender3D } from "../lib/webgl";
 // three.js is large: the 3D mark loads in its own chunk and only when WebGL is usable.
 const Logo3D = lazy(() => import("./Logo3D"));
 
-/** Replace public/logo.svg (or change this path) to use a different logo. */
-export const LOGO_SRC = "/logo.svg";
+/** Replace public/app-logo.png (or change this path) to use a different logo. */
+export const LOGO_SRC = "/app-logo.png";
 // Set to "1" in sessionStorage (automation, screenshots) to suppress the intro. Normal visitors see it
 // on every page load and hard refresh.
 const SKIP_KEY = "m8c.intro.skip";

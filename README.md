@@ -210,9 +210,10 @@ M8C opens with a 3D animated intro on every page load and hard refresh: a pearl,
 figure-eight **8** and open **C** draw themselves in as single strokes, a teal light travels around the 8,
 and the wordmark fades in before the app appears. Click or press any key to skip. It loads in its own lazy
 chunk (`frontend/src/components/Logo3D.tsx`), and falls back to a short 2D logo animation when WebGL is
-unavailable or the user prefers reduced motion. The account menu has **Replay intro**. The sidebar and
-login screens show a render of the same mark (`frontend/public/m8c-mark.png`), and the browser tab uses the
-flat pearl 8 (`frontend/public/favicon.svg`).
+unavailable or the user prefers reduced motion. The account menu has **Replay intro**.
+
+The app icon (the ribbon "8" tile) is `frontend/public/app-logo.png`; the browser tab icon and the iOS
+home-screen icon (`favicon.png`, `apple-touch-icon.png`) are resized from it. Replace those files to rebrand.
 
 ## Free LLM setup
 

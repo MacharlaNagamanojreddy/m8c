@@ -21,7 +21,11 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
 
       <aside className="relative hidden min-h-dvh flex-col justify-between overflow-hidden p-10 lg:flex">
         <div className="relative z-10 flex items-center gap-3">
-          <img src="/m8c-mark.png" alt="M8C" className="h-10 w-auto drop-shadow-[0_6px_18px_rgb(79_124_255/0.5)]" />
+          <span className="relative grid size-10 place-items-center">
+            <span aria-hidden className="absolute inset-0 rounded-xl bg-brand-500/60 blur-lg" />
+            <img src="/app-logo.png" alt="" className="relative size-10" />
+          </span>
+          <span className="text-lg font-semibold tracking-tight">M8C</span>
         </div>
 
         {/* The 3D core fills the panel behind the copy. */}
@@ -57,7 +61,8 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
           className="glass-strong glow-border w-full max-w-md rounded-3xl p-8 sm:p-9"
         >
           <div className="mb-7 flex items-center gap-2.5 lg:hidden">
-            <img src="/m8c-mark.png" alt="M8C" className="h-8 w-auto" />
+            <img src="/app-logo.png" alt="" className="size-9" />
+            <span className="font-semibold">M8C</span>
           </div>
           <h1 className="text-gradient text-3xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-1.5 text-sm text-ink-muted">{subtitle}</p>
