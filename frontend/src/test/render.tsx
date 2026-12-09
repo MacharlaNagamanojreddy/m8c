@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import App from "../App";
 import { AuthProvider } from "../auth/AuthProvider";
 import { tokenStore } from "../services/tokenStore";
+import { ThemeProvider } from "../theme/ThemeProvider";
 import type { User } from "../types/api";
 
 export const TEST_USER: User = {
@@ -20,10 +21,12 @@ export const TEST_USER: User = {
 export function renderApp(path: string, { signedIn = false } = {}) {
   if (signedIn) tokenStore.set("test-token", 3600);
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MemoryRouter>,
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </MemoryRouter>
+    </ThemeProvider>,
   );
 }

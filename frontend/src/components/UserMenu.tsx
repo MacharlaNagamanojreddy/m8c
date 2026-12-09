@@ -1,4 +1,5 @@
 import { LogOut } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../hooks/useAuth";
@@ -36,29 +37,31 @@ export default function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${user.full_name}`}
-        className="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-gray-100"
+        className="btn-glass flex items-center gap-2.5 rounded-xl p-1 pr-3"
       >
-        <span className="flex size-7 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
-          {initials(user.full_name)}
-        </span>
+        <span className="btn-primary grid size-8 place-items-center rounded-lg text-xs font-semibold">{initials(user.full_name)}</span>
         <span className="hidden text-sm font-medium sm:block">{user.full_name}</span>
       </button>
-      {open && (
-        <div role="menu" className="absolute right-0 mt-2 w-60 rounded-xl border border-line bg-surface p-1 shadow-lg">
-          <div className="border-b border-line px-3 py-2.5">
-            <p className="truncate text-sm font-medium">{user.full_name}</p>
-            <p className="truncate text-xs text-ink-muted">{user.email}</p>
-          </div>
-          <button
-            role="menuitem"
-            type="button"
-            onClick={logout}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-ink hover:bg-gray-100"
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="menu"
+            initial={{ opacity: 0, y: -8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.96 }}
+            transition={{ duration: 0.16 }}
+            className="glass-strong absolute right-0 z-50 mt-3 w-64 origin-top-right rounded-2xl p-1.5"
           >
-            <LogOut className="size-4" aria-hidden /> Sign out
-          </button>
-        </div>
-      )}
+            <div className="border-b border-line px-3 py-3">
+              <p className="truncate text-sm font-semibold">{user.full_name}</p>
+              <p className="truncate text-xs text-ink-muted">{user.email}</p>
+            </div>
+            <button role="menuitem" type="button" onClick={logout} className="row mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm">
+              <LogOut className="size-4" aria-hidden /> Sign out
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

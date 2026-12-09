@@ -68,14 +68,15 @@ flowchart LR
 | Package | Role | Status |
 |---|---|---|
 | `app/core` | Settings, logging, error envelope, request-ID middleware, security, rate limits | Milestone 1–2 ✅ |
-| `app/api/v1` | Versioned routers: health, auth | Milestone 1–2 ✅ |
+| `app/api/v1` | Versioned routers: health, auth, tasks, workflows, tools | Milestone 1–4 ✅ |
 | `app/db` | Engine, sessions, declarative base with naming convention | Milestone 1 ✅ |
-| `app/services` | Business logic: health, auth, audit | Milestone 1–2 ✅ |
+| `app/services` | Business logic: health, auth, audit, tasks, workflows, events | Milestone 1–3 ✅ |
 | `app/models`, `app/schemas` | ORM models ([docs/DATABASE.md](DATABASE.md)) and API schemas | Milestone 2 ✅ |
-| `app/tools` | Tool registry and execution framework | Milestone 4 |
-| `app/agents` | Planner, research, execution, reviewer | Milestone 5 |
+| `app/tools` | Tool registry, policy, executor, providers ([docs/TOOLS.md](TOOLS.md)) | Milestone 4 ✅ |
+| `app/agents` | Planner agent, plan schema and validation (research/execution/reviewer in M6+) | Milestone 5 ✅ |
+| `app/llm` | Provider-neutral model interface and the Claude provider | Milestone 5 ✅ |
 | `app/graph` | LangGraph state machine and checkpointer | Milestone 6 |
-| `app/approvals` | Human-in-the-loop approval manager | Milestone 7 |
+| `app/approvals` | Approval requests (created in M4); decide/resume in Milestone 7 | Milestone 4 / 7 |
 | `app/workflows` | Email, meeting, research, task workflows | Milestone 8 |
 
 ## Key decisions
@@ -94,3 +95,18 @@ flowchart LR
   but every request also loads the user, so deactivation takes effect immediately.
 - **Login failures are indistinguishable.** Unknown email and wrong password return the
   same message and cost the same bcrypt time.
+- **Ownership is enforced in the service layer, in the query itself** (`WHERE owner_id = :user`),
+  not by loading a row and checking afterwards. A foreign record and a missing record are
+  indistinguishable (both 404).
+- **Direct edits vs agent actions.** A person editing their own task in the UI is the
+  authorisation. When an agent proposes the same change, it goes through the tool registry
+  and, where required, the approval flow (Milestones 4 and 7).
+- **Approval is enforced where the tool runs, not where the model talks.** The executor cannot run a
+  gated tool at all; only `execute_approved` can, and it re-checks the stored decision and a hash of
+  the exact arguments. See [docs/TOOLS.md](TOOLS.md).
+- **The model proposes, code disposes.** A plan is untrusted input until `validate_draft` accepts it:
+  tool names, toolsets, dependencies, agent roles and approval flags are all checked or derived in
+  code. The same rule that guards tool execution (M4) guards planning.
+- **Long model calls hold no database transaction.** Planning marks the workflow `planning`,
+  commits, calls the model, then writes the result in a new transaction; a stale `planning` state
+  (crashed server) expires after five minutes.

@@ -43,7 +43,7 @@ describe("login", () => {
     fill(/^password$/i, "Correct-horse-42");
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /welcome back, ada/i })).toBeInTheDocument();
     expect(post).toHaveBeenCalledWith("/auth/login", { email: "ada@example.com", password: "Correct-horse-42" });
     expect(tokenStore.get()).toBe("jwt-123");
   });
@@ -98,6 +98,6 @@ describe("register", () => {
     fill(/work email/i, "ada@example.com");
     fill(/^password$/i, "Analytical-1843");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /welcome back, ada/i })).toBeInTheDocument();
   });
 });

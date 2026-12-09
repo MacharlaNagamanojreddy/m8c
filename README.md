@@ -6,16 +6,16 @@ An AI platform that accepts business requests in natural language, plans the wor
 calls permitted tools, and **pauses for human approval** before any sensitive action,
 then resumes from durable state.
 
-> Status: **Milestone 2 of 11 complete** — foundation, database schema and authentication.
-> No agent features exist yet; this README only describes what is built and verified.
+> Status: **Milestone 5 of 11 complete** — foundation, schema, authentication, task and workflow
+> APIs, the tool registry, and the planner agent. No agent features exist yet; this README only describes what is built and verified.
 
 ## Completion checklist
 
 - [x] **M1** Project initialization and architecture
 - [x] **M2** PostgreSQL models, Alembic migrations, JWT authentication
-- [ ] **M3** Task management and workflow APIs
-- [ ] **M4** Tool registry and tool execution framework
-- [ ] **M5** Planner agent and structured execution plans
+- [x] **M3** Task management and workflow APIs
+- [x] **M4** Tool registry and tool execution framework
+- [x] **M5** Planner agent and structured execution plans
 - [ ] **M6** LangGraph orchestration and persistent state
 - [ ] **M7** Human approval and workflow resumption
 - [ ] **M8** Research, email drafting and meeting workflows
@@ -59,6 +59,75 @@ then resumes from durable state.
   reload, automatic sign-out when the API rejects the token, account menu.
 - Tests: 45 backend (pytest, against a real PostgreSQL test database), 11 frontend.
 
+### What Milestone 3 delivers
+
+- **Task API**: create, list, read, partial update, delete. Filters (status, priority,
+  due range, workflow, search), sorting (newest, oldest, due date, priority), pagination
+  with totals. `completed_at` follows the status. Search escapes LIKE wildcards.
+- **Workflow API**: create from a natural-language request (saved as `draft`, title
+  derived when not given), list with filters, detail with ordered steps, cancel (row-locked,
+  409 if already finished), and an ordered event timeline with `after_id` for polling.
+- **User isolation**: every query filters by owner; another user's record returns the same
+  404 as a missing one. Covered by parametrised tests for every endpoint, and checked live.
+- **Audit and timeline**: task create/update (with a from/to diff)/delete, workflow create and
+  cancel are audited; workflow events are recorded in the same transaction.
+- **Frontend**: Tasks page (search, status filter, sort, create/edit dialog, one-click done,
+  confirmed delete, overdue highlighting), Workflows page (new-workflow form with examples,
+  filtered list) and a workflow detail page (request, plan, timeline, confirmed cancel).
+- `POST /workflows/{id}/execute` is intentionally not exposed yet: there is nothing real to
+  execute until the agents and LangGraph orchestration land (Milestones 5–6).
+- Tests: 73 backend, 22 frontend.
+
+### What Milestone 4 delivers
+
+- **Tool registry** with nine tools: the eight required (`create_task`, `list_tasks`,
+  `update_task`, `search_information`, `generate_email_draft`, `create_meeting_agenda`,
+  `generate_report`, `request_human_approval`) plus `send_email`. Each has a description, a strict
+  Pydantic input schema and a typed output. See [docs/TOOLS.md](docs/TOOLS.md).
+- **One execution path** that records every call (including refused ones), enforces a kill switch,
+  per-workflow toolsets and user permissions, validates arguments, and contains failures.
+- **Approval gating**: `create_task`, `update_task` and `send_email` never run directly. The call is
+  parked with a pending approval request; `execute_approved` runs it only for a real, matching,
+  user-made approval, and at most once. Tampered arguments are refused.
+- **Honest integrations**: web search (Tavily) and email (SMTP) are optional. Unconfigured, they
+  fail with "not configured" and nothing is claimed as sent. Search results are flagged untrusted.
+- **Tools API and page**: `GET /api/v1/tools` and a Tools page showing each tool's schema, approval
+  rule, permission, workflow types and availability.
+- **Glass UI refresh**: frosted translucent surfaces over an animated aurora, keycap-style buttons,
+  lift-on-hover cards, and a pointer-reactive 3D scene (pure CSS) on the login and dashboard.
+  Honours `prefers-reduced-motion` and `prefers-reduced-transparency`.
+- Tests: 153 backend, 27 frontend.
+
+### What Milestone 5 delivers
+
+- **LLM layer** behind a small interface (`app/llm/`), with a Claude provider using the official
+  Anthropic SDK and structured outputs (`messages.parse` with a Pydantic model). Default model
+  `claude-opus-5-5` (`LLM_MODEL`). Off until `LLM_PROVIDER=anthropic`; credentials come from
+  `ANTHROPIC_API_KEY` or an `ant auth login` profile. Errors are classified (retryable or not)
+  and never leak provider detail.
+- **Planner agent** (`app/agents/planner.py`): one responsibility, request to plan. It proposes a
+  plan, the code validates it, and on failure the model gets the exact reasons and one retry.
+- **Code-side plan validation** (`app/agents/plan.py`). The model cannot decide which tools exist,
+  which are allowed, or which need approval: unknown or disallowed tools are rejected, dependencies
+  must point at earlier steps (so cycles are impossible), agent roles must match the tool,
+  `send_email` must follow a draft step, steps are capped at 12, and `requires_approval` is derived
+  from the registry. Tools whose integration is not configured are withheld and explained to the model.
+- **Prompt-injection resistance**: the request is passed as delimited data (and cannot close its
+  own block); even a model that obeys injected text produces a plan the checks reject.
+- **`POST /api/v1/workflows/{id}/plan`**: stores the plan and its steps, records events and audit
+  entries with token usage, and replaces the plan on re-plan while nothing has run. The model call
+  runs with no transaction or lock open. It is rate limited (20/hour) and reports honest errors:
+  503 not configured, 422 refused, 502 unavailable or no valid plan. Cancelling during planning
+  wins. **Planning never executes anything**; the workflow stays a `draft`.
+- **Frontend**: Generate plan / Re-plan on the workflow page, with the objective, assumptions, open
+  questions, ordered steps, agent roles, tool names, dependencies and a lock on every step that
+  needs approval.
+- **UI redesign**: dark-first aurora glass with a light toggle, real WebGL scenes (three.js, lazy
+  loaded: agent core hero and a particle field), motion (tilt cards, staggered entrances, sliding
+  nav, count-up stats), with a CSS fallback when WebGL is unavailable.
+- Tests: 227 backend, 29 frontend. The Claude provider is tested against a fake SDK client; it has
+  not been run against the live API in this environment.
+
 ## Architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, agent responsibilities,
@@ -101,8 +170,9 @@ Resolved together and verified on 2026-12-09.
 | API | FastAPI 0.166, Uvicorn 0.56, Pydantic 2.14, pydantic-settings 2.16 |
 | Data | SQLAlchemy 2.1, psycopg 3.3, Alembic 1.20, PostgreSQL 18, Redis 8 (redis-py 8.2) |
 | Auth | PyJWT 2.15, bcrypt 5.1 |
+| Integrations | httpx 0.29 (search), stdlib smtplib (email), anthropic 2.18 (LLM) |
 | Agents | LangGraph 1.3, langgraph-checkpoint-postgres 3.2, langchain-core 1.9 |
-| Frontend | React 19.3, React Router 8.5, Vite 8.4, TypeScript 7.0, Tailwind CSS 4.3, Axios 1.22 |
+| Frontend | React 19.3, React Router 8.5, Vite 8.4, TypeScript 7.0, Tailwind CSS 4.3, Axios 1.22, three 0.187 + react-three-fiber 9.8 + drei 10.7, motion 15 |
 | Testing | pytest 9.2, httpx 0.29, Ruff 0.17, Vitest 5.1, Testing Library 16 |
 
 Exact pins: `backend/requirements*.txt`, `frontend/package-lock.json`.
@@ -180,6 +250,21 @@ cd frontend && npm run build && npm test
 | POST | `/api/v1/auth/register` | Create account → 201 with token and user; 409 duplicate; 422 weak password |
 | POST | `/api/v1/auth/login` | Email + password → token and user; 401 on any failure; 429 when rate limited |
 | GET | `/api/v1/auth/me` | Current user; 401 without a valid bearer token |
+| POST | `/api/v1/tasks` | Create a task → 201 |
+| GET | `/api/v1/tasks` | List: `status`, `priority` (repeatable), `q`, `due_before`, `due_after`, `workflow_id`, `sort`, `limit`, `offset` |
+| GET | `/api/v1/tasks/{id}` | One task; 404 if missing or not yours |
+| PATCH | `/api/v1/tasks/{id}` | Partial update; `null` clears `description`/`due_at` |
+| DELETE | `/api/v1/tasks/{id}` | Delete → 204 |
+| POST | `/api/v1/workflows` | Create from `request` (+ optional `title`, `workflow_type`) → 201, status `draft` |
+| GET | `/api/v1/workflows` | List summaries: `status`, `workflow_type` (repeatable), `q`, `limit`, `offset` |
+| GET | `/api/v1/workflows/{id}` | Detail with request, plan, result and ordered steps |
+| GET | `/api/v1/workflows/{id}/events` | Timeline, oldest first; `after_id` returns only newer events |
+| POST | `/api/v1/workflows/{id}/cancel` | Cancel; 409 `invalid_state` if already finished |
+
+| POST | `/api/v1/workflows/{id}/plan` | Planner agent proposes a plan (stored as steps; nothing runs). 409 not a draft, 503 no model, 502 no valid plan |
+| GET | `/api/v1/tools` | Tool catalogue: schema, approval rule, permission, workflow types, availability. There is deliberately no endpoint that runs a tool |
+
+List endpoints return `{"items": [...], "total", "limit", "offset"}`.
 
 Authenticated requests send `Authorization: Bearer <access_token>`. In `/docs`, use the
 **Authorize** button with a token from login.

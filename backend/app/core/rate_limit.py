@@ -56,3 +56,4 @@ def client_key(request: Request, *parts: str) -> str:
 
 login_limiter = RateLimiter(limit=10, window_seconds=300)
 register_limiter = RateLimiter(limit=5, window_seconds=3600)
+plan_limiter = RateLimiter(limit=20, window_seconds=3600)  # each plan is a paid model call

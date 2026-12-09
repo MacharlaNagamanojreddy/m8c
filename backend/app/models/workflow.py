@@ -115,6 +115,19 @@ class WorkflowStep(UUIDPrimaryKeyMixin, TimestampMixin, Base):
 
     workflow: Mapped[Workflow] = relationship(back_populates="steps")
 
+    # The planner stores these in ``input``; exposed read-only for the API.
+    @property
+    def instructions(self) -> str | None:
+        return (self.input or {}).get("instructions")
+
+    @property
+    def rationale(self) -> str | None:
+        return (self.input or {}).get("rationale")
+
+    @property
+    def requires_approval(self) -> bool:
+        return bool((self.input or {}).get("requires_approval"))
+
 
 class WorkflowEvent(CreatedAtMixin, Base):
     """Append-only timeline of a workflow. A BIGINT identity key gives a strict order."""

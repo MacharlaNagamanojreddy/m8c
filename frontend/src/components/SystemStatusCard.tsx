@@ -44,7 +44,7 @@ export default function SystemStatusCard() {
         {readiness.error && !readiness.data ? (
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm font-medium text-ink">API unreachable</p>
+              <p className="text-sm font-semibold text-ink">API unreachable</p>
               <p className="text-sm text-ink-muted">{readiness.error.message}</p>
             </div>
             <Badge tone="danger">Offline</Badge>

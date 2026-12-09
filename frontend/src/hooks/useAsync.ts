@@ -7,10 +7,15 @@ interface AsyncState<T> {
   error: ApiError | null;
   loading: boolean;
   reload: () => void;
+  /** Replace the data locally (e.g. after a mutation) without refetching. */
+  setData: (value: T) => void;
 }
 
-/** Run an async loader on mount and on reload(); ignores results from stale calls. */
-export function useAsync<T>(loader: () => Promise<T>): AsyncState<T> {
+/**
+ * Run an async loader on mount, whenever ``deps`` change, and on reload().
+ * Results from superseded calls are ignored, so fast filter changes cannot show stale data.
+ */
+export function useAsync<T>(loader: () => Promise<T>, deps: readonly unknown[] = []): AsyncState<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,9 +42,10 @@ export function useAsync<T>(loader: () => Promise<T>): AsyncState<T> {
       });
   }, []);
 
+  const depsKey = JSON.stringify(deps);
   useEffect(() => {
     run();
-  }, [run]);
+  }, [run, depsKey]);
 
-  return { data, error, loading, reload: run };
+  return { data, error, loading, reload: run, setData };
 }

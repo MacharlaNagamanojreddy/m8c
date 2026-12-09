@@ -7,6 +7,8 @@ import { defineConfig } from "vite";
 // so no CORS round-trips and the same relative URLs work behind nginx in Docker.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Pre-bundle the 3D stack at server start so the first page load is not blocked compiling it.
+  optimizeDeps: { include: ["three", "@react-three/fiber", "@react-three/drei", "motion/react", "maath"] },
   server: {
     port: 5173,
     proxy: {

@@ -8,6 +8,13 @@ import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import PlannedPage from "./pages/PlannedPage";
 import RegisterPage from "./pages/RegisterPage";
+import TasksPage from "./pages/TasksPage";
+import ToolsPage from "./pages/ToolsPage";
+import WorkflowDetailPage from "./pages/WorkflowDetailPage";
+import WorkflowsPage from "./pages/WorkflowsPage";
+
+// Pages delivered so far; the rest render a "not built yet" placeholder.
+const BUILT = new Set(["/", "/tasks", "/tools", "/workflows"]);
 
 export default function App() {
   return (
@@ -20,7 +27,11 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
-          {NAV_ITEMS.filter((item) => item.to !== "/").map((item) => (
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="tools" element={<ToolsPage />} />
+          <Route path="workflows" element={<WorkflowsPage />} />
+          <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
+          {NAV_ITEMS.filter((item) => !BUILT.has(item.to)).map((item) => (
             <Route key={item.to} path={item.to.slice(1)} element={<PlannedPage item={item} />} />
           ))}
           <Route path="*" element={<NotFoundPage />} />

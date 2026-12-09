@@ -42,3 +42,10 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_tool_providers():
+    """Configured integrations (search, email). Overridden in tests."""
+    from app.tools.context import default_providers
+
+    return default_providers()

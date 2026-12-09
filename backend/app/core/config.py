@@ -36,6 +36,29 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=60, ge=5, le=24 * 60)
 
+    # LLM. Off until configured; the planner reports "not configured" instead of faking a plan.
+    llm_provider: Literal["none", "anthropic"] = "none"
+    # Optional: when unset, the Anthropic SDK resolves credentials itself (ANTHROPIC_API_KEY or
+    # an `ant auth login` profile).
+    anthropic_api_key: SecretStr | None = None
+    llm_model: str = "claude-opus-5-5"
+    llm_timeout_seconds: float = Field(default=120.0, ge=5, le=600)
+    llm_max_output_tokens: int = Field(default=16000, ge=1000, le=64000)
+
+    # Tools. Each external integration is off until configured; an unconfigured tool reports
+    # "not configured" instead of pretending to work.
+    search_provider: Literal["none", "tavily"] = "none"
+    tavily_api_key: SecretStr | None = None
+    email_provider: Literal["none", "smtp"] = "none"
+    email_from: str | None = None
+    smtp_host: str | None = None
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str | None = None
+    smtp_password: SecretStr | None = None
+    smtp_use_starttls: bool = True
+    # Operational kill switch: tool names listed here are refused for everyone.
+    disabled_tools: Annotated[list[str], NoDecode] = []
+
     # HTTP
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
@@ -47,10 +70,30 @@ class Settings(BaseSettings):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
 
-    @field_validator("redis_url", mode="before")
+    @field_validator("disabled_tools", mode="before")
+    @classmethod
+    def _split_disabled(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [name.strip() for name in value.split(",") if name.strip()]
+        return value
+
+    @field_validator("tavily_api_key", "smtp_password", "anthropic_api_key", mode="before")
+    @classmethod
+    def _blank_secret_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("redis_url", "smtp_host", "smtp_username", "email_from", mode="before")
     @classmethod
     def _blank_is_none(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def _providers_are_complete(self) -> "Settings":
+        if self.search_provider == "tavily" and not self.tavily_api_key:
+            raise ValueError("TAVILY_API_KEY is required when SEARCH_PROVIDER=tavily.")
+        if self.email_provider == "smtp" and not (self.smtp_host and self.email_from):
+            raise ValueError("SMTP_HOST and EMAIL_FROM are required when EMAIL_PROVIDER=smtp.")
+        return self
 
     @field_validator("jwt_secret_key", mode="before")
     @classmethod

@@ -53,12 +53,20 @@ def check_redis() -> ComponentHealth:
         )
 
 
+def check_llm() -> ComponentHealth:
+    """Configuration only: a health probe must not spend money on a model call."""
+    settings = get_settings()
+    if settings.llm_provider == "none":
+        return ComponentHealth(status="not_configured", required=False)
+    return ComponentHealth(status="ok", required=False, detail=f"{settings.llm_model} (not probed)")
+
+
 @dataclass
 class HealthChecker:
     """Bundles the checks so tests can swap them through a FastAPI dependency override."""
 
     def run(self) -> dict[str, ComponentHealth]:
-        return {"database": check_database(), "redis": check_redis()}
+        return {"database": check_database(), "redis": check_redis(), "llm": check_llm()}
 
 
 def get_health_checker() -> HealthChecker:
