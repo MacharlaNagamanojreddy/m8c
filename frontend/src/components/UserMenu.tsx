@@ -1,8 +1,9 @@
-import { LogOut } from "lucide-react";
+import { LogOut, Play } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../hooks/useAuth";
+import { replayIntro } from "./SplashIntro";
 
 function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -56,7 +57,18 @@ export default function UserMenu() {
               <p className="truncate text-sm font-semibold">{user.full_name}</p>
               <p className="truncate text-xs text-ink-muted">{user.email}</p>
             </div>
-            <button role="menuitem" type="button" onClick={logout} className="row mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm">
+            <button
+              role="menuitem"
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                replayIntro();
+              }}
+              className="row mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm"
+            >
+              <Play className="size-4" aria-hidden /> Replay intro
+            </button>
+            <button role="menuitem" type="button" onClick={logout} className="row flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm">
               <LogOut className="size-4" aria-hidden /> Sign out
             </button>
           </motion.div>

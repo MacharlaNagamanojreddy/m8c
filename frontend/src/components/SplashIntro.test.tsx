@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import SplashIntro from "./SplashIntro";
+import SplashIntro, { replayIntro } from "./SplashIntro";
 
 describe("SplashIntro", () => {
   beforeEach(() => sessionStorage.clear());
@@ -28,5 +28,13 @@ describe("SplashIntro", () => {
       vi.advanceTimersByTime(2500);
     });
     expect(sessionStorage.getItem("m8c.intro.seen")).toBe("1");
+  });
+
+  it("can be replayed on request", () => {
+    sessionStorage.setItem("m8c.intro.seen", "1");
+    render(<SplashIntro />);
+    expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument();
+    act(() => replayIntro());
+    expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
   });
 });

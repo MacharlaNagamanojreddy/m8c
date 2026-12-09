@@ -9,6 +9,12 @@ const Logo3D = lazy(() => import("./Logo3D"));
 /** Replace public/logo.svg (or change this path) to use a different logo. */
 export const LOGO_SRC = "/logo.svg";
 const SEEN_KEY = "m8c.intro.seen";
+const REPLAY_EVENT = "m8c:replay-intro";
+
+/** Play the opening animation again (used by the account menu). */
+export function replayIntro(): void {
+  window.dispatchEvent(new Event(REPLAY_EVENT));
+}
 const DURATION_2D_MS = 2400;
 const DURATION_3D_MS = 6200; // glyphs draw in ~3.6s, then the wordmark and a short hold
 
@@ -26,6 +32,12 @@ function shouldPlay(): boolean {
 export default function SplashIntro() {
   const [visible, setVisible] = useState(shouldPlay);
   const [use3D] = useState(canRender3D);
+
+  useEffect(() => {
+    const replay = () => setVisible(true);
+    window.addEventListener(REPLAY_EVENT, replay);
+    return () => window.removeEventListener(REPLAY_EVENT, replay);
+  }, []);
 
   useEffect(() => {
     if (!visible) return;
