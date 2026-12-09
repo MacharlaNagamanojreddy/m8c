@@ -1,0 +1,56 @@
+# Full stack: PostgreSQL, Redis, FastAPI backend, React frontend behind nginx.
+#   cp .env.example .env && cp backend/.env.example backend/.env   (set JWT_SECRET_KEY)
+#   docker compose up --build    ->  http://localhost:8080
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-abp_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-abp_password}
+      POSTGRES_DB: ${POSTGRES_DB:-agentic_automation}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      # Service names replace the localhost URLs in backend/.env.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-abp_user}:${POSTGRES_PASSWORD:-abp_password}@db:5432/${POSTGRES_DB:-agentic_automation}
+      REDIS_URL: redis://redis:6379/0
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  pgdata:
