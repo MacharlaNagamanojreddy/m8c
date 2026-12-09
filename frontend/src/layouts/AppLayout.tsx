@@ -17,7 +17,7 @@ function Brand() {
         <img src="/favicon.svg" alt="" className="relative size-10 drop-shadow-[0_6px_14px_rgb(79_124_255/0.7)]" />
       </span>
       <div className="leading-tight">
-        <p className="text-sm font-semibold tracking-tight">Agentic Automation</p>
+        <p className="text-sm font-semibold tracking-tight">M8C</p>
         <p className="text-xs text-ink-muted">Business workflows</p>
       </div>
     </div>

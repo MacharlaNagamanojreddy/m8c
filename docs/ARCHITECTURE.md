@@ -1,4 +1,4 @@
-# Architecture
+# M8C architecture
 
 This document describes the target architecture and marks what exists today. It is
 updated at the end of every milestone.

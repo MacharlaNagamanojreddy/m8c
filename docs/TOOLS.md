@@ -1,4 +1,4 @@
-# Tool system
+# M8C tool system
 
 Agents act only through registered tools. The language model proposes a tool name and
 arguments; **application code decides** whether the call runs, waits for a person, or is

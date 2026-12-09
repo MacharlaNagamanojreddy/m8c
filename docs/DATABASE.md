@@ -1,4 +1,4 @@
-# Database design
+# M8C database design
 
 PostgreSQL 18, SQLAlchemy 2.1 models in `backend/app/models`, Alembic migrations in
 `backend/alembic/versions`. A test (`test_models_match_migrations`) fails if a model

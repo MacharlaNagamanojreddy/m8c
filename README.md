@@ -1,4 +1,6 @@
-# m8c
+<p align="center"><img src="frontend/public/logo.svg" alt="M8C logo" width="96"></p>
+
+# M8C
 
 **An AI agent platform for everyday business work, with a human in charge of every sensitive step.**
 
@@ -10,7 +12,7 @@
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 [![CI](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml/badge.svg)](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml)
 
-Type a request in plain language. m8c plans the work, runs it step by step with a small set of
+Type a request in plain language. M8C plans the work, runs it step by step with a small set of
 guarded tools, **stops and asks you before anything sensitive happens** (sending an email,
 creating a record), then continues from saved state once you decide.
 
@@ -54,7 +56,7 @@ reports "not configured" instead of guessing.
 
 All 11 milestones are built and were verified end to end through the real UI in Docker: research
 (real Tavily search), email (real Gmail SMTP send after approval), meeting prep and task management.
-Rejecting an approval runs nothing. The suite has 255+ backend tests, 31 frontend tests and 55 live
+Rejecting an approval runs nothing. The suite has 255+ backend tests, 34 frontend tests and 55 live
 API and security checks, and CI (ruff, pytest, tsc, vitest, build) runs on every push.
 
 ## Demo walkthrough
@@ -201,6 +203,13 @@ docker compose up --build
 App: http://localhost:8080 · API docs: http://localhost:8000/docs (published on 127.0.0.1 only).
 nginx forwards the real client address and the backend trusts it only from the compose network, so
 per-client rate limits are per person, not shared by everyone behind the proxy.
+
+## Logo and opening animation
+
+M8C opens with a short animated intro (logo spring-in, wordmark reveal, fade into the app), played once
+per browser session. Click or press any key to skip; it is skipped automatically for users who prefer
+reduced motion. To use your own logo, replace `frontend/public/logo.svg` (or point `LOGO_SRC` in
+`frontend/src/components/SplashIntro.tsx` at a PNG) and rebuild the frontend.
 
 ## Free LLM setup
 
@@ -362,7 +371,7 @@ Errors always use:
 - **Glass UI refresh**: frosted translucent surfaces over an animated aurora, keycap-style buttons,
   lift-on-hover cards, and a pointer-reactive 3D scene (pure CSS) on the login and dashboard.
   Honours `prefers-reduced-motion` and `prefers-reduced-transparency`.
-- Tests: 255+ backend, 31 frontend (see Tests and checks).
+- Tests: 255+ backend, 34 frontend (see Tests and checks).
 
 ### What Milestone 5 delivers
 

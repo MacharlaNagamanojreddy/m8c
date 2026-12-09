@@ -1,1 +1,1 @@
-"""Agentic Business Automation backend."""
+"""M8C backend."""

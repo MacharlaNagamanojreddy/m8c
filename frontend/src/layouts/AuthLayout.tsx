@@ -25,7 +25,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
             <span aria-hidden className="absolute inset-0 rounded-xl bg-brand-500/60 blur-lg" />
             <img src="/favicon.svg" alt="" className="relative size-10" />
           </span>
-          <span className="text-lg font-semibold tracking-tight">Agentic Automation</span>
+          <span className="text-lg font-semibold tracking-tight">M8C</span>
         </div>
 
         {/* The 3D core fills the panel behind the copy. */}
@@ -62,7 +62,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
         >
           <div className="mb-7 flex items-center gap-2.5 lg:hidden">
             <img src="/favicon.svg" alt="" className="size-9" />
-            <span className="font-semibold">Agentic Automation</span>
+            <span className="font-semibold">M8C</span>
           </div>
           <h1 className="text-gradient text-3xl font-semibold tracking-tight">{title}</h1>
           <p className="mt-1.5 text-sm text-ink-muted">{subtitle}</p>

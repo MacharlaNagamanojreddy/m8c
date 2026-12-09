@@ -63,7 +63,7 @@ class OpenRouterLLM:
         self._client = client or httpx.Client(
             base_url=BASE_URL,
             timeout=timeout,
-            headers={"Authorization": f"Bearer {api_key}", "X-Title": "Agentic Automation"},
+            headers={"Authorization": f"Bearer {api_key}", "X-Title": "M8C"},
         )
 
     def _post_with_deadline(self, body: dict) -> httpx.Response:
