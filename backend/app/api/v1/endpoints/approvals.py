@@ -65,9 +65,7 @@ def resume_approved(
             }
             step.error = None
             step.completed_at = datetime.now(UTC)
-            record_event(
-                db, wf, "step.completed", f"Step completed: {step.name}", step_id=step.id
-            )
+            record_event(db, wf, "step.completed", f"Step completed: {step.name}", step_id=step.id)
             db.commit()
         execution.resume_workflow(db, user, wf.id, providers, llm)
         return WorkflowRead.model_validate(get_owned_workflow(db, user, wf.id, with_steps=True))
