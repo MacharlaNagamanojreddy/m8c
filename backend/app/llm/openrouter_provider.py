@@ -6,6 +6,7 @@ beyond that, and parse failures are retryable errors rather than silent fallback
 
 import json
 import logging
+import time
 
 import httpx
 import pydantic
@@ -37,11 +38,30 @@ class OpenRouterLLM:
         client: httpx.Client | None = None,
     ) -> None:
         self.model = model
+        self._deadline = timeout
         self._client = client or httpx.Client(
             base_url=BASE_URL,
             timeout=timeout,
             headers={"Authorization": f"Bearer {api_key}", "X-Title": "Agentic Automation"},
         )
+
+    def _post_with_deadline(self, body: dict) -> httpx.Response:
+        """POST, but give up after a hard total deadline: read timeouts alone are reset by
+        queue keepalives, so a congested free model could otherwise hang a request."""
+        started = time.monotonic()
+        with self._client.stream("POST", "/chat/completions", json=body) as response:
+            chunks = []
+            for chunk in response.iter_bytes():
+                chunks.append(chunk)
+                if time.monotonic() - started > self._deadline:
+                    raise httpx.ReadTimeout("total deadline exceeded")
+            # iter_bytes already decoded the body, so drop the encoding/length headers.
+            headers = {
+                k: v
+                for k, v in response.headers.items()
+                if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")
+            }
+            return httpx.Response(response.status_code, content=b"".join(chunks), headers=headers)
 
     def parse(
         self, *, system: str, user: str, output_model: type[T], max_tokens: int
@@ -66,10 +86,11 @@ class OpenRouterLLM:
             },
         }
         try:
-            response = self._client.post("/chat/completions", json=body)
+            response = self._post_with_deadline(body)
         except httpx.TimeoutException as exc:
             raise LLMError("The model timed out.", code="llm_timeout", retryable=True) from exc
         except httpx.HTTPError as exc:
+            logger.warning("OpenRouter request failed: %r", exc)
             raise LLMError(
                 "Could not reach the model.", code="llm_unreachable", retryable=True
             ) from exc

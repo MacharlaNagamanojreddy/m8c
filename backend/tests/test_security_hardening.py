@@ -88,3 +88,20 @@ def test_execute_is_rate_limited(app, db_client, db):
 def test_unauthenticated_requests_are_rejected(db_client):
     for method, path in (("get", "/api/v1/approvals"), ("get", "/api/v1/workflow-templates")):
         assert getattr(db_client, method)(path).status_code == 401
+
+
+def test_approved_send_without_provider_fails_the_workflow_and_sends_nothing(app, db_client, db):
+    user = make_user(db)
+    app.dependency_overrides[get_tool_providers] = lambda: Providers()  # no email provider
+    app.dependency_overrides[get_llm] = lambda: None
+    db_client.headers.update(auth_headers(user))
+    wf = _parked_workflow(db, user)
+    db_client.post(f"/api/v1/workflows/{wf.id}/execute")
+    approval = db.scalar(select(ApprovalRequest))
+    db_client.post(f"/api/v1/approvals/{approval.id}/decision", json={"decision": "approve"})
+    r = db_client.post(f"/api/v1/approvals/{approval.id}/resume")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "failed"
+    assert body["steps"][0]["status"] == "failed"
+    assert "nothing was sent" in body["error"].lower()

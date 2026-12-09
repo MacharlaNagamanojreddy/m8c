@@ -8,7 +8,7 @@ from app.api.deps import CurrentUser, DbSession, get_tool_providers
 from app.core.errors import AppError
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
-from app.models import ApprovalRequest, ApprovalStatus, StepStatus, WorkflowStep
+from app.models import ApprovalRequest, ApprovalStatus, StepStatus, WorkflowStatus, WorkflowStep
 from app.schemas.approval import ApprovalDecision, ApprovalRead
 from app.schemas.workflow import WorkflowRead
 from app.services import approvals as service
@@ -54,6 +54,19 @@ def resume_approved(
     wf = get_owned_workflow(db, user, approval.workflow_id, with_steps=True)
     ctx = build_context(db, user, wf, step_id=approval.step_id, providers=providers)
     result = execute_approved(get_registry(), ctx, approval.id)
+    if not result.succeeded and not result.retryable:
+        # Permanent failure (e.g. no email provider): record it instead of leaving the
+        # workflow "running" forever. Nothing was sent; the error says so.
+        step = db.get(WorkflowStep, approval.step_id) if approval.step_id else None
+        if step is not None:
+            step.status = StepStatus.FAILED
+            step.error = result.error or "Approved action failed."
+            record_event(db, wf, "step.failed", f"Step failed: {step.name}", step_id=step.id)
+        wf.status = WorkflowStatus.FAILED
+        wf.error = result.error or "Approved action failed."
+        wf.completed_at = datetime.now(UTC)
+        db.commit()
+        return WorkflowRead.model_validate(get_owned_workflow(db, user, wf.id, with_steps=True))
     if not result.succeeded:
         raise AppError(
             result.error or "Approved action failed.",

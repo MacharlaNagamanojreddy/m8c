@@ -1,6 +1,6 @@
 import { Bot, Play, Send, Sparkles } from "lucide-react";
 import { motion } from "motion/react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 
 import PlanView from "../components/PlanView";
@@ -48,9 +48,11 @@ export default function WorkspacePage() {
     setPhase("running");
     try {
       setWorkflow(await executeWorkflow(workflow.id));
+      setPhase("review");
     } catch (err) {
       setError(toApiError(err).message);
       setWorkflow(await getWorkflow(workflow.id).catch(() => workflow));
+      setPhase("review");
     }
   }
 
@@ -61,6 +63,18 @@ export default function WorkspacePage() {
     setTemplate(null);
     setError(null);
   }
+
+  // The run request blocks until the workflow pauses or finishes, so poll for step progress.
+  const runningId = useRef<string | null>(null);
+  runningId.current = phase === "running" && workflow ? workflow.id : null;
+  useEffect(() => {
+    if (phase !== "running") return;
+    const timer = setInterval(() => {
+      const id = runningId.current;
+      if (id) getWorkflow(id).then((fresh) => setWorkflow((cur) => (cur && cur.id === fresh.id && runningId.current ? fresh : cur))).catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [phase]);
 
   const awaiting = workflow?.status === "awaiting_approval";
 

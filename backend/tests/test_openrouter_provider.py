@@ -63,3 +63,14 @@ def test_failures_are_classified(response, retryable):
     with pytest.raises(LLMError) as err:
         call(llm(lambda r: response))
     assert err.value.retryable is retryable
+
+
+def test_gzip_encoded_reply_is_decoded():
+    import gzip
+
+    payload = gzip.compress(
+        b'{"id":"r","model":"m","choices":[{"message":{"content":"{\\"answer\\":\\"z\\"}"},'
+        b'"finish_reason":"stop"}]}'
+    )
+    resp = httpx.Response(200, content=payload, headers={"content-encoding": "gzip"})
+    assert call(llm(lambda r: resp)).parsed.answer == "z"

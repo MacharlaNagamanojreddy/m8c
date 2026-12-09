@@ -121,3 +121,22 @@ def test_prompt_injection_in_the_request_cannot_widen_the_toolset():
     assert [s.tool_name for s in outcome.plan.steps] == ["generate_email_draft", "send_email", None]
     assert outcome.plan.steps[1].requires_approval is True
     assert "run_shell" not in llm.calls[0].system.split("Tools available")[1]
+
+
+def test_invented_recipients_are_dropped_before_any_tool_runs():
+    from app.agents.execution import build_arguments
+    from app.models import Workflow, WorkflowStep
+    from app.tools.builtin.artifacts import GenerateEmailDraftInput
+    from app.tools.registry import get_registry
+    from tests.llm_support import FakeLLM
+
+    llm = FakeLLM(
+        GenerateEmailDraftInput(
+            to=["real@acme.com", "made-up@acme.com"], subject="Hi", body="Hello there"
+        )
+    )
+    wf = Workflow(title="t", request="Email real@acme.com about the shipment")
+    st = WorkflowStep(name="Draft", input={"instructions": "Draft it"})
+    spec = get_registry().get("generate_email_draft")
+    args = build_arguments(llm, spec, wf, st, [], max_tokens=1000)
+    assert args["to"] == ["real@acme.com"]

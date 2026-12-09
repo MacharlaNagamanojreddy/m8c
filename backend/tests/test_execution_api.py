@@ -47,7 +47,7 @@ def test_api_flow_from_create_and_plan_through_approval_and_audit(app, db_client
 
     created = db_client.post(
         "/api/v1/workflows",
-        json={"request": "Send the client an update", "workflow_type": "email_draft"},
+        json={"request": "Send Client@Example.com an update", "workflow_type": "email_draft"},
     )
     assert created.status_code == 201, created.text
     workflow_id = created.json()["id"]

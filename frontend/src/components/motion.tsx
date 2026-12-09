@@ -104,7 +104,12 @@ export function CountUp({ value, className }: { value: number; className?: strin
       return;
     }
     const controls = animate(0, value, { duration: 1.1, ease: EASE, onUpdate: (v) => setShown(Math.round(v)) });
-    return () => controls.stop();
+    // Frames can be throttled (background tab, busy GPU); a timer guarantees the final value.
+    const settle = setTimeout(() => setShown(value), 1500);
+    return () => {
+      controls.stop();
+      clearTimeout(settle);
+    };
   }, [value, reduced]);
   return (
     <span className={className} aria-label={String(value)}>

@@ -40,4 +40,20 @@ def build_arguments(
         output_model=spec.input_model,
         max_tokens=max_tokens,
     )
-    return result.parsed.model_dump(mode="json")
+    args = result.parsed.model_dump(mode="json")
+    return _drop_invented_recipients(args, workflow, step, completed_steps)
+
+
+def _drop_invented_recipients(
+    args: dict, workflow: Workflow, step: WorkflowStep, completed_steps: list[WorkflowStep]
+) -> dict:
+    """Code, not the model, decides who may be emailed: an address must appear in the user's
+    request, the step instructions or an earlier step's recorded output."""
+    corpus = " ".join(
+        [workflow.request, (step.input or {}).get("instructions", "")]
+        + [json.dumps(done.output, default=str) for done in completed_steps]
+    ).lower()
+    for field in ("to", "cc", "bcc"):
+        if isinstance(args.get(field), list):
+            args[field] = [a for a in args[field] if str(a).lower() in corpus]
+    return args
