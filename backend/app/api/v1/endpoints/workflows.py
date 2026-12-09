@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request, status
 
 from app.api.deps import CurrentUser, DbSession, get_tool_providers
 from app.core.config import get_settings
-from app.core.rate_limit import plan_limiter
+from app.core.rate_limit import execute_limiter, plan_limiter
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
 from app.schemas.common import Page, PageParams
@@ -39,6 +39,7 @@ def execute_workflow(
     providers: Providers = Depends(get_tool_providers),
     llm: LLMClient | None = Depends(get_llm),
 ) -> WorkflowRead:
+    execute_limiter.hit(str(user.id))
     execution_service.start_workflow(db, user, workflow_id, providers, llm)
     return WorkflowRead.model_validate(
         workflow_service.get_owned_workflow(db, user, workflow_id, with_steps=True)

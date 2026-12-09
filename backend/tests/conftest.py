@@ -27,7 +27,12 @@ from sqlalchemy.orm import Session  # noqa: E402
 
 from alembic import command  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
-from app.core.rate_limit import login_limiter, plan_limiter, register_limiter  # noqa: E402
+from app.core.rate_limit import (  # noqa: E402
+    execute_limiter,
+    login_limiter,
+    plan_limiter,
+    register_limiter,
+)
 from app.db.session import get_db, get_engine  # noqa: E402
 from app.main import create_app  # noqa: E402
 
@@ -82,6 +87,7 @@ def _reset_rate_limits():
     login_limiter.reset()
     register_limiter.reset()
     plan_limiter.reset()
+    execute_limiter.reset()
     yield
 
 

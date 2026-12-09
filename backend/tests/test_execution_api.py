@@ -5,6 +5,7 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.agents.analysis import ReviewResult
 from app.api.deps import get_tool_providers
 from app.llm.factory import get_llm
 from app.models import (
@@ -38,6 +39,7 @@ def test_api_flow_from_create_and_plan_through_approval_and_audit(app, db_client
             to=EMAIL_ARGS["to"], subject=EMAIL_ARGS["subject"], body=EMAIL_ARGS["body"]
         ),
         SendEmailInput(to=EMAIL_ARGS["to"], subject=EMAIL_ARGS["subject"], body=EMAIL_ARGS["body"]),
+        ReviewResult(verdict="pass", summary="Looks right."),
     )
     app.dependency_overrides[get_tool_providers] = lambda: Providers(email=email)
     app.dependency_overrides[get_llm] = lambda: llm
@@ -71,7 +73,7 @@ def test_api_flow_from_create_and_plan_through_approval_and_audit(app, db_client
     assert resumed.status_code == 200, resumed.text
     assert resumed.json()["status"] == "completed"
     assert len(email.sent) == 1
-    assert len(llm.calls) == 3  # planning, draft arguments, send arguments
+    assert len(llm.calls) == 4  # planning, draft args, send args, review
     send_context = json.loads(llm.calls[2].user)
     assert send_context["completed_steps"][0]["output"]["status"] == "draft"
     for action in (
@@ -329,3 +331,60 @@ def test_retryable_step_failure_stops_at_max_attempts(app, db_client, db):
     )
     assert events.count("step.retrying") == 2
     assert events.count("step.failed") == 1
+
+
+def _run_to_end(app, db_client, db, llm, workflow_type, request, providers=None):
+    user = make_user(db)
+    app.dependency_overrides[get_tool_providers] = lambda: providers or Providers()
+    app.dependency_overrides[get_llm] = lambda: llm
+    db_client.headers.update(auth_headers(user))
+    wid = db_client.post(
+        "/api/v1/workflows", json={"request": request, "workflow_type": workflow_type}
+    ).json()["id"]
+    assert db_client.post(f"/api/v1/workflows/{wid}/plan").status_code == 200
+    return db_client.post(f"/api/v1/workflows/{wid}/execute")
+
+
+def test_reviewer_step_runs_a_real_structured_review(app, db_client, db):
+    from tests.llm_support import draft, step
+
+    plan = draft(
+        step("Draft the email", tool="generate_email_draft"),
+        step("Review draft", agent="reviewer", deps=[0]),
+    )
+    llm = FakeLLM(
+        plan,
+        GenerateEmailDraftInput(subject="Hi", body="Hello there"),
+        ReviewResult(verdict="needs_changes", summary="No recipient.", issues=["Missing to"]),
+    )
+    resp = _run_to_end(app, db_client, db, llm, "email_draft", "Email the client")
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "completed"
+    review = body["steps"][1]["output"]
+    assert review["agent"] == "reviewer"
+    assert review["analysis"]["verdict"] == "needs_changes"
+    assert "untrusted" in llm.calls[2].system
+
+
+def test_reviewer_without_llm_is_honest_about_not_running(app, db_client, db):
+    from tests.llm_support import draft, step
+
+    user = make_user(db)
+    llm = FakeLLM(draft(step("Review", agent="reviewer")))
+    app.dependency_overrides[get_llm] = lambda: llm
+    app.dependency_overrides[get_tool_providers] = lambda: Providers()
+    db_client.headers.update(auth_headers(user))
+    wid = db_client.post(
+        "/api/v1/workflows", json={"request": "Check it", "workflow_type": "general"}
+    ).json()["id"]
+    db_client.post(f"/api/v1/workflows/{wid}/plan")
+    app.dependency_overrides[get_llm] = lambda: None
+    body = db_client.post(f"/api/v1/workflows/{wid}/execute").json()
+    assert body["steps"][0]["output"]["performed"] is False
+
+
+def test_templates_endpoint_lists_the_four_use_cases(db_client, db):
+    db_client.headers.update(auth_headers(make_user(db)))
+    keys = {t["key"] for t in db_client.get("/api/v1/workflow-templates").json()}
+    assert keys == {"research", "email", "meeting", "tasks"}

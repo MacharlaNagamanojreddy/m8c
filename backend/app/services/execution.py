@@ -5,12 +5,13 @@ from datetime import UTC, datetime
 
 from sqlalchemy import select
 
+from app.agents.analysis import analyse, supports
 from app.agents.execution import build_arguments
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.graph import run_graph
 from app.llm.base import LLMClient, LLMError
-from app.models import StepStatus, User, Workflow, WorkflowStatus, WorkflowStep
+from app.models import AgentRole, StepStatus, User, Workflow, WorkflowStatus, WorkflowStep
 from app.services import audit
 from app.services.events import record_event
 from app.tools.context import build_context
@@ -98,9 +99,31 @@ def advance(
     record_event(db, workflow, "step.started", f"Step started: {step.name}", step_id=step.id)
     db.commit()
     if not step.tool_name:
+        if supports(step.agent) and llm is not None:
+            try:
+                step.output = analyse(
+                    llm,
+                    step.agent,
+                    workflow,
+                    step,
+                    [s for s in steps if s.position < step.position and s.output],
+                    max_tokens=get_settings().llm_max_output_tokens,
+                )
+            except LLMError as exc:
+                return _fail_argument_generation(db, workflow, step, exc)
+        elif step.agent in (AgentRole.REVIEWER, AgentRole.RESEARCH):
+            step.output = {
+                "agent": step.agent.value,
+                "performed": False,
+                "note": "No language model is configured, so this step was not performed.",
+            }
+        else:
+            step.output = {"note": "Reasoning step recorded; no external tool was called."}
         step.status = StepStatus.COMPLETED
-        step.output = {"note": "Reasoning step recorded; no external tool was called."}
         step.completed_at = datetime.now(UTC)
+        record_event(
+            db, workflow, "step.completed", f"Step completed: {step.name}", step_id=step.id
+        )
         db.commit()
         return {}
     args = dict((step.input or {}).get("arguments") or {})

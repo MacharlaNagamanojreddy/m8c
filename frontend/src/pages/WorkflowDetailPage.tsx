@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 
 import { ConfirmDialog } from "../components/Dialog";
 import PlanView from "../components/PlanView";
+import StepResults from "../components/StepResults";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader, Skeleton } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
 import { formatDateTime } from "../lib/format";
@@ -161,6 +162,13 @@ export default function WorkflowDetailPage() {
               </Card>
             </div>
 
+            <div className="space-y-6">
+            {wf.steps.some((s) => s.output) && (
+              <Card>
+                <CardHeader title="Results" description="What each step produced." />
+                <StepResults steps={wf.steps} />
+              </Card>
+            )}
             <Card>
               <CardHeader title="Timeline" description="Every event, oldest first." />
               {events.error && (
@@ -196,6 +204,7 @@ export default function WorkflowDetailPage() {
                 })}
               </ol>
             </Card>
+            </div>
           </div>
         </>
       )}

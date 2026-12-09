@@ -6,9 +6,11 @@ An AI platform that accepts business requests in natural language, plans the wor
 calls permitted tools, and **pauses for human approval** before any sensitive action,
 then resumes from durable state.
 
-> Status: **Milestones 1–7 of 11 complete** — foundation, APIs, tools, planning, PostgreSQL-backed
-> LangGraph execution and recovery, and human approval/resumption. Verification: 233 backend tests
-> and 29 frontend tests pass. Provider and LLM integrations use deterministic fakes in tests.
+> Status: **All 11 milestones built** — foundation, APIs, tools, planning, PostgreSQL-backed
+> LangGraph execution and recovery, human approval/resumption, reviewer/research agents, the
+> full dashboard UI, and security hardening. Tests use deterministic fakes for the LLM, search and
+> email. The real Anthropic, Tavily and SMTP integrations and `docker compose up` have **not** been
+> run end to end here (no keys; Docker is not installed on the build machine).
 
 ## Completion checklist
 
@@ -19,10 +21,10 @@ then resumes from durable state.
 - [x] **M5** Planner agent and structured execution plans
 - [x] **M6** LangGraph orchestration and persistent state
 - [x] **M7** Human approval and workflow resumption
-- [ ] **M8** Research, email drafting and meeting workflows
-- [ ] **M9** React dashboard and agent workspace
-- [ ] **M10** Integration, security, testing and bug fixing
-- [ ] **M11** Docker, deployment preparation and documentation
+- [x] **M8** Research, email drafting and meeting workflows
+- [x] **M9** React dashboard and agent workspace
+- [x] **M10** Integration, security, testing and bug fixing
+- [x] **M11** Docker, deployment preparation and documentation
 
 ### What Milestone 1 delivers
 
@@ -156,6 +158,50 @@ then resumes from durable state.
 - The end-to-end API test covers create → plan → execute → approval pause → approve → resume, using
   deterministic model and email providers. The fake model supplies both the plan and schema-typed
   tool arguments; no real external email is sent.
+
+### What Milestone 8 delivers
+
+- **Reviewer and research agents** (`backend/app/agents/analysis.py`): plan steps assigned to
+  these agents now run a real structured LLM analysis (`ReviewResult` verdict/issues/unsupported
+  claims; `ResearchFindings` with sources, confidence and gaps). They read earlier step outputs as
+  untrusted data, cannot call tools, and can never count as an approval. With no model configured
+  the step records `performed: false` instead of pretending to review.
+- **Four use cases** end to end through the same guarded path: research (search → report), email
+  (draft → review → approval → send), meeting prep (agenda → tasks) and task management.
+  `GET /api/v1/workflow-templates` supplies the starter templates.
+
+### What Milestone 9 delivers
+
+- **Agent Workspace**: pick a template, plan with the agent, review the plan, run, see per-step
+  results and jump to the Approval Center when paused.
+- **Dashboard** with live counts (workflows, pending approvals, completed runs, open tasks) and
+  recent workflows, **Execution History** (filter by outcome), **Settings** (profile, theme,
+  system health, which integrations are really configured) and step **Results** on workflow detail.
+
+### What Milestone 10 delivers
+
+- Security headers on every response, a per-user rate limit on `/execute` (60/h) beside the plan
+  limit, and tests for double execution (409, nothing sent twice), cross-user approval
+  decision/resume (404, approval untouched), rate limiting and unauthenticated access.
+- Previously delivered and covered by tests: ownership in every query, approval digest binding,
+  untrusted search results, request delimiting in the planner, tool-allowlist per workflow type.
+
+### What Milestone 11 delivers
+
+- This documentation, `docs/` (architecture with Mermaid diagrams, database, tools), the demo
+  walkthrough below, Dockerfiles, `docker-compose.yml` and CI config. **Docker/CI were written but
+  not executed in the build environment.**
+
+## Demo walkthrough
+
+1. Start PostgreSQL, run `alembic upgrade head`, start the API and the frontend (see below).
+2. Register, then open **Agent Workspace**.
+3. Choose *Draft and send an email*, describe the request, press **Plan with agent** (needs
+   `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`; without them you get an honest 503).
+4. Review the plan; press **Run workflow**. The workflow pauses at the send step.
+5. Open **Approval Center**, read the exact payload, approve, then resume. The email is reported
+   as sent only if the SMTP provider confirms; otherwise the step shows `provider_not_configured`.
+6. Check **Execution History** and the workflow timeline for the audit trail.
 
 ## Architecture
 
@@ -291,6 +337,12 @@ cd frontend && npm run build && npm test
 | POST | `/api/v1/workflows/{id}/cancel` | Cancel; 409 `invalid_state` if already finished |
 
 | POST | `/api/v1/workflows/{id}/plan` | Planner agent proposes a plan (stored as steps; nothing runs). 409 not a draft, 503 no model, 502 no valid plan |
+| POST | `/api/v1/workflows/{id}/execute` | Run the plan through LangGraph; pauses at approval-gated steps. 409 unless a planned draft |
+| POST | `/api/v1/workflows/{id}/recover` | Resume a `running` workflow from its PostgreSQL checkpoint |
+| GET | `/api/v1/approvals` | Your pending approvals |
+| POST | `/api/v1/approvals/{id}/decision` | `approve` or `reject` (never made by the model) |
+| POST | `/api/v1/approvals/{id}/resume` | Execute the approved action once and continue the workflow |
+| GET | `/api/v1/workflow-templates` | Starter templates for the four use cases |
 | GET | `/api/v1/tools` | Tool catalogue: schema, approval rule, permission, workflow types, availability. There is deliberately no endpoint that runs a tool |
 
 List endpoints return `{"items": [...], "total", "limit", "offset"}`.

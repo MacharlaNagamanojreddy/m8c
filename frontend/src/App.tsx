@@ -13,9 +13,12 @@ import TasksPage from "./pages/TasksPage";
 import ToolsPage from "./pages/ToolsPage";
 import WorkflowDetailPage from "./pages/WorkflowDetailPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
+import HistoryPage from "./pages/HistoryPage";
+import SettingsPage from "./pages/SettingsPage";
+import WorkspacePage from "./pages/WorkspacePage";
 
 // Pages delivered so far; the rest render a "not built yet" placeholder.
-const BUILT = new Set(["/", "/tasks", "/tools", "/workflows", "/approvals"]);
+const BUILT = new Set(["/", "/tasks", "/tools", "/workflows", "/approvals", "/workspace", "/history", "/settings"]);
 
 export default function App() {
   return (
@@ -33,6 +36,9 @@ export default function App() {
           <Route path="workflows" element={<WorkflowsPage />} />
           <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
+          <Route path="workspace" element={<WorkspacePage />} />
+          <Route path="history" element={<HistoryPage />} />
+          <Route path="settings" element={<SettingsPage />} />
           {NAV_ITEMS.filter((item) => !BUILT.has(item.to)).map((item) => (
             <Route key={item.to} path={item.to.slice(1)} element={<PlannedPage item={item} />} />
           ))}

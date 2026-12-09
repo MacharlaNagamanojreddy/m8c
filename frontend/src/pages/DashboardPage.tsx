@@ -1,4 +1,4 @@
-import { ArrowRight, CheckSquare, Gauge, ShieldCheck, Sparkles, Workflow, Wrench } from "lucide-react";
+import { ArrowRight, CheckSquare, Gauge, ShieldCheck, Sparkles, Workflow } from "lucide-react";
 import { motion } from "motion/react";
 import { Link } from "react-router";
 
@@ -76,8 +76,8 @@ export default function DashboardPage() {
             transition={{ duration: 0.7, delay: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
             className="mt-8 flex flex-wrap gap-3"
           >
-            <Link to="/workflows" className="btn-primary rounded-xl px-5 py-2.5 text-sm font-semibold">
-              New workflow
+            <Link to="/workspace" className="btn-primary rounded-xl px-5 py-2.5 text-sm font-semibold">
+              Open Agent Workspace
             </Link>
             <Link to="/tools" className="btn-glass rounded-xl px-5 py-2.5 text-sm font-semibold">
               Browse tools
@@ -86,11 +86,11 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      <Stagger className="mb-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4" delay={0.2}>
+      <Stagger className="mb-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-5" delay={0.2}>
         <Stat label="Workflows" value={s?.workflows ?? null} icon={Workflow} tone="brand" to="/workflows" loading={stats.loading && !s} />
-        <Stat label="Drafts awaiting a plan" value={s?.drafts ?? null} icon={Sparkles} tone="violet" to="/workflows" loading={stats.loading && !s} />
-        <Stat label="Open tasks" value={s?.openTasks ?? null} icon={CheckSquare} tone="cyan" to="/tasks" loading={stats.loading && !s} />
-        <Stat label={s?.toolsTotal != null ? `of ${s.toolsTotal} tools ready` : "Tools ready"} value={s?.toolsReady ?? null} icon={Wrench} tone="amber" to="/tools" loading={stats.loading && !s} />
+        <Stat label="Pending approvals" value={s?.pendingApprovals ?? null} icon={ShieldCheck} tone="violet" to="/approvals" loading={stats.loading && !s} />
+        <Stat label="Completed runs" value={s?.completed ?? null} icon={Sparkles} tone="cyan" to="/history" loading={stats.loading && !s} />
+        <Stat label="Open tasks" value={s?.openTasks ?? null} icon={CheckSquare} tone="amber" to="/tasks" loading={stats.loading && !s} />
       </Stagger>
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -106,7 +106,21 @@ export default function DashboardPage() {
             </StaggerItem>
           ))}
         </Stagger>
-        <div className="lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
+          <div className="glass rounded-3xl">
+            <p className="px-6 pt-5 text-sm font-semibold">Recent workflows</p>
+            {s && s.recent.length === 0 && <p className="px-6 py-5 text-sm text-ink-muted">No workflows yet. Start in the Agent Workspace.</p>}
+            <ul className="divide-y divide-line px-2 py-2">
+              {s?.recent.map((w) => (
+                <li key={w.id}>
+                  <Link to={`/workflows/${w.id}`} className="row flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
+                    <span className="truncate">{w.title}</span>
+                    <span className="text-xs text-ink-muted">{w.status.replace("_", " ")}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
           <SystemStatusCard />
         </div>
       </div>
