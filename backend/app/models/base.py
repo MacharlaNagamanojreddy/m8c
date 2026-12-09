@@ -44,6 +44,7 @@ class TimestampMixin(CreatedAtMixin):
 class UserRole(enum.StrEnum):
     USER = "user"
     ADMIN = "admin"
+    VIEWER = "viewer"  # read-only: can look, cannot run, approve or change anything
 
 
 class WorkflowType(enum.StrEnum):

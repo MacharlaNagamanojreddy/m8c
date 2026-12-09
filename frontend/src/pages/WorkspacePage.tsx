@@ -8,6 +8,7 @@ import StepResults from "../components/StepResults";
 import { TiltCard } from "../components/motion";
 import { Badge, Button, Card, CardHeader, ErrorBanner, PageHeader, Skeleton } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
+import { useCanWrite, READ_ONLY_HINT } from "../hooks/useCanWrite";
 import { WORKFLOW_STATUS } from "../lib/labels";
 import { toApiError } from "../services/api";
 import { listTemplates, type WorkflowTemplate } from "../services/templates";
@@ -17,6 +18,7 @@ import type { Workflow } from "../types/api";
 type Phase = "compose" | "planning" | "review" | "running";
 
 export default function WorkspacePage() {
+  const canWrite = useCanWrite();
   const templates = useAsync(listTemplates);
   const [request, setRequest] = useState("");
   const [template, setTemplate] = useState<WorkflowTemplate | null>(null);
@@ -128,7 +130,7 @@ export default function WorkspacePage() {
                 placeholder="e.g. Research competitors of Acme and write a one-page report"
               />
               <div className="flex gap-2">
-                <Button type="submit" variant="primary" disabled={phase !== "compose"}>
+                <Button type="submit" variant="primary" disabled={phase !== "compose" || !canWrite} title={canWrite ? undefined : READ_ONLY_HINT}>
                   <Sparkles className="size-4" aria-hidden /> {phase === "planning" ? "Planning…" : "Plan with agent"}
                 </Button>
                 {phase !== "compose" && phase !== "planning" && <Button type="button" onClick={reset}>New task</Button>}
@@ -160,7 +162,7 @@ export default function WorkspacePage() {
             {workflow && workflow.steps.length > 0 && <PlanView plan={workflow.plan} steps={workflow.steps} />}
             {workflow && phase === "review" && workflow.status === "draft" && workflow.steps.length > 0 && (
               <div className="border-t border-line px-6 py-4">
-                <Button variant="primary" onClick={run}>
+                <Button variant="primary" onClick={run} disabled={!canWrite}>
                   <Play className="size-4" aria-hidden /> Run workflow
                 </Button>
               </div>

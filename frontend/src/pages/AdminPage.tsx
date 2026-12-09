@@ -1,0 +1,242 @@
+import { Search, UserCog } from "lucide-react";
+import { useState } from "react";
+
+import { SelectField } from "../components/fields";
+import {
+  Badge,
+  Button,
+  Card,
+  CardHeader,
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  Pagination,
+  Skeleton,
+  cn,
+} from "../components/ui";
+import { useAsync } from "../hooks/useAsync";
+import { useAuth } from "../hooks/useAuth";
+import { useDebounced } from "../hooks/useDebounced";
+import { formatDateTime } from "../lib/format";
+import { toApiError } from "../services/api";
+import { listAuditLog, listUsers, updateUser } from "../services/admin";
+import type { User, UserRole } from "../types/api";
+
+const PAGE_SIZE = 20;
+const ROLES: { value: UserRole; label: string }[] = [
+  { value: "user", label: "User" },
+  { value: "viewer", label: "Viewer (read-only)" },
+  { value: "admin", label: "Admin" },
+];
+const ROLE_TONE = {
+  admin: "info",
+  user: "neutral",
+  viewer: "warning",
+} as const;
+
+function UsersCard() {
+  const { user: me } = useAuth();
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+  const q = useDebounced(search.trim(), 300);
+  const users = useAsync(
+    () => listUsers({ q: q || undefined, limit: PAGE_SIZE, offset }),
+    [q, offset],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function change(
+    target: User,
+    patch: { role?: UserRole; is_active?: boolean },
+  ) {
+    setBusy(target.id);
+    setError(null);
+    try {
+      await updateUser(target.id, patch);
+      users.reload();
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const page = users.data;
+  return (
+    <Card>
+      <CardHeader
+        title="Accounts"
+        description="Change what an account may do. Changes apply on its next request and are written to the audit log."
+      />
+      <div className="border-b border-line px-4 py-3">
+        <div className="relative">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setOffset(0);
+            }}
+            placeholder="Search by name or email"
+            aria-label="Search accounts"
+            className="w-full rounded-xl border border-edge bg-field py-2.5 pl-9 pr-3 text-sm backdrop-blur-md focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/25"
+          />
+        </div>
+      </div>
+      {(users.error || error) && (
+        <div className="p-4">
+          <ErrorBanner
+            message={error ?? users.error!.message}
+            onRetry={users.error ? users.reload : undefined}
+          />
+        </div>
+      )}
+      {users.loading && !page && (
+        <div className="p-6">
+          <Skeleton className="h-24" />
+        </div>
+      )}
+      {page && page.items.length === 0 && (
+        <EmptyState
+          icon={<UserCog className="size-5" />}
+          title="No matching accounts"
+          body="Try a different search."
+        />
+      )}
+      <ul className={cn("divide-y divide-line", users.loading && "opacity-60")}>
+        {page?.items.map((u) => {
+          const self = u.id === me?.id;
+          return (
+            <li
+              key={u.id}
+              className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  {u.full_name}{" "}
+                  {self && (
+                    <span className="text-xs text-ink-muted">(you)</span>
+                  )}
+                </p>
+                <p className="truncate text-xs text-ink-muted">
+                  {u.email} · last sign-in{" "}
+                  {u.last_login_at ? formatDateTime(u.last_login_at) : "never"}
+                </p>
+              </div>
+              {!u.is_active && <Badge tone="danger">Deactivated</Badge>}
+              <Badge tone={ROLE_TONE[u.role]}>{u.role}</Badge>
+              <SelectField
+                label={`Role for ${u.email}`}
+                srOnlyLabel
+                value={u.role}
+                options={ROLES}
+                disabled={self || busy === u.id}
+                onChange={(role) => change(u, { role })}
+                className="w-44"
+              />
+              <Button
+                variant={u.is_active ? "danger" : "secondary"}
+                disabled={self || busy === u.id}
+                onClick={() => change(u, { is_active: !u.is_active })}
+                aria-label={`${u.is_active ? "Deactivate" : "Reactivate"} ${u.email}`}
+              >
+                {u.is_active ? "Deactivate" : "Reactivate"}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {page && (
+        <Pagination
+          total={page.total}
+          limit={PAGE_SIZE}
+          offset={offset}
+          onChange={setOffset}
+        />
+      )}
+    </Card>
+  );
+}
+
+function describe(details: Record<string, unknown> | null): string {
+  if (!details) return "";
+  const text = JSON.stringify(details);
+  return text.length > 140 ? `${text.slice(0, 140)}…` : text;
+}
+
+function AuditCard() {
+  const [offset, setOffset] = useState(0);
+  const log = useAsync(
+    () => listAuditLog({ limit: PAGE_SIZE, offset }),
+    [offset],
+  );
+  const page = log.data;
+  return (
+    <Card>
+      <CardHeader
+        title="Audit log"
+        description="Sign-ins, approvals, tool calls and admin changes, newest first."
+      />
+      {log.error && (
+        <div className="p-4">
+          <ErrorBanner message={log.error.message} onRetry={log.reload} />
+        </div>
+      )}
+      {log.loading && !page && (
+        <div className="p-6">
+          <Skeleton className="h-24" />
+        </div>
+      )}
+      <ul className={cn("divide-y divide-line", log.loading && "opacity-60")}>
+        {page?.items.map((e) => (
+          <li key={e.id} className="px-5 py-3 text-sm">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="font-mono text-xs font-medium">{e.action}</span>
+              <span className="text-xs text-ink-muted">
+                {e.user_email ?? "system"}
+              </span>
+              <span className="ml-auto text-xs text-ink-muted">
+                {formatDateTime(e.created_at)}
+              </span>
+            </div>
+            {e.details && (
+              <p className="mt-1 break-all font-mono text-[11px] text-ink-muted">
+                {describe(e.details)}
+              </p>
+            )}
+          </li>
+        ))}
+      </ul>
+      {page && (
+        <Pagination
+          total={page.total}
+          limit={PAGE_SIZE}
+          offset={offset}
+          onChange={setOffset}
+        />
+      )}
+    </Card>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <>
+      <PageHeader
+        icon={UserCog}
+        tone="brand"
+        title="Admin"
+        description="Manage who can do what, and see what has happened."
+      />
+      <div className="space-y-6">
+        <UsersCard />
+        <AuditCard />
+      </div>
+    </>
+  );
+}

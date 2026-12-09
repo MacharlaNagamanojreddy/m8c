@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Settings,
   ShieldCheck,
+  UserCog,
   Workflow,
   Wrench,
   type LucideIcon,
@@ -17,6 +18,8 @@ export interface NavItem {
   /** Milestone that delivers the page; shown on its placeholder until then. */
   milestone: number;
   description: string;
+  /** Shown (and routable) only for administrators. */
+  adminOnly?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -75,5 +78,13 @@ export const NAV_ITEMS: NavItem[] = [
     icon: Settings,
     milestone: 9,
     description: "Profile, integrations and model configuration.",
+  },
+  {
+    to: "/admin",
+    label: "Admin",
+    icon: UserCog,
+    milestone: 9,
+    description: "Manage accounts and read the audit trail.",
+    adminOnly: true,
   },
 ];

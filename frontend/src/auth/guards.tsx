@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router";
 
 import { useAuth } from "../hooks/useAuth";
+import NotFoundPage from "../pages/NotFoundPage";
 
 function FullPageSpinner() {
   return (
@@ -26,5 +27,12 @@ export function GuestOnly() {
   const { status } = useAuth();
   if (status === "loading") return <FullPageSpinner />;
   if (status === "authenticated") return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
+/** Admin-only routes: everyone else sees the normal not-found page, not a hint that the page exists. */
+export function RequireAdmin() {
+  const { user } = useAuth();
+  if (user?.role !== "admin") return <NotFoundPage />;
   return <Outlet />;
 }

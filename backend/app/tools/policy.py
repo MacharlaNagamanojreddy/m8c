@@ -23,6 +23,7 @@ ALL_PERMISSIONS = frozenset(
 ROLE_PERMISSIONS: dict[UserRole, frozenset[str]] = {
     UserRole.USER: ALL_PERMISSIONS,
     UserRole.ADMIN: ALL_PERMISSIONS,
+    UserRole.VIEWER: frozenset({"tasks:read"}),
 }
 
 _APPROVAL = {"request_human_approval"}

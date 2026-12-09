@@ -37,6 +37,8 @@ creating a record), then continues from saved state once you decide.
   sent without the provider's confirmation.
 - **Private by default.** Every record is owned by its user, other users get 404, and web content is
   treated as untrusted data, not instructions.
+- **Roles.** `user` works with their own data, `viewer` is strictly read-only, and `admin` manages
+  accounts and reads the audit log. The API enforces it; the UI only mirrors it.
 - **Durable.** Workflow state is checkpointed in PostgreSQL and can be recovered.
 
 ## Quick start (Docker)
@@ -274,6 +276,29 @@ cd frontend && npm run build && npm test
 | POST | `/api/v1/approvals/{id}/resume` | Execute the approved action once and continue the workflow |
 | GET | `/api/v1/workflow-templates` | Starter templates for the four use cases |
 | GET | `/api/v1/tools` | Tool catalogue: schema, approval rule, permission, workflow types, availability. There is deliberately no endpoint that runs a tool |
+
+### Roles and admin
+
+| Role | Can do |
+|---|---|
+| `user` (default) | Everything on their own data; sensitive actions still need their approval |
+| `viewer` | Read their own workflows, tasks and approvals. Every change returns 403 `read_only_account` |
+| `admin` | Everything a user can, plus the Admin page and the `/admin` endpoints below |
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/admin/users` | List accounts (`q` searches name and email); 403 `admin_required` for anyone else |
+| PATCH | `/api/v1/admin/users/{id}` | Change `role` and/or `is_active`. An admin cannot change their own account (409), so there is always one |
+| GET | `/api/v1/admin/audit-log` | The audit trail, newest first (`action` filter) |
+
+Nobody can promote themselves through the API, and sign-up always creates a `user`. Create the first
+admin on the server:
+
+```bash
+docker compose exec backend python -m app.cli set-role you@example.com admin
+```
+
+Role changes and deactivation take effect on the account's next request and are audited.
 
 List endpoints return `{"items": [...], "total", "limit", "offset"}`.
 

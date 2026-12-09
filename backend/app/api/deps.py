@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import AppError
 from app.core.security import TokenError, decode_access_token
 from app.db.session import get_db
-from app.models import User
+from app.models import User, UserRole
 
 # auto_error=False so a missing header gets our error envelope, not FastAPI's default.
 _bearer = HTTPBearer(auto_error=False, description="JWT from /api/v1/auth/login")
@@ -42,6 +42,23 @@ def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def get_writer_user(user: CurrentUser) -> User:
+    """Anyone who may change data or run workflows. Viewers are read-only."""
+    if user.role == UserRole.VIEWER:
+        raise AppError("This account is read-only.", status_code=403, code="read_only_account")
+    return user
+
+
+def get_admin_user(user: CurrentUser) -> User:
+    if user.role != UserRole.ADMIN:
+        raise AppError("Administrator access required.", status_code=403, code="admin_required")
+    return user
+
+
+WriterUser = Annotated[User, Depends(get_writer_user)]
+AdminUser = Annotated[User, Depends(get_admin_user)]
 
 
 def get_tool_providers():

@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request, status
 
-from app.api.deps import CurrentUser, DbSession, get_tool_providers
+from app.api.deps import CurrentUser, DbSession, WriterUser, get_tool_providers
 from app.core.config import get_settings
 from app.core.rate_limit import execute_limiter, plan_limiter
 from app.llm.base import LLMClient
@@ -35,7 +35,7 @@ _NOT_FOUND = {404: {"description": "No such workflow for this user"}}
 def execute_workflow(
     workflow_id: uuid.UUID,
     db: DbSession,
-    user: CurrentUser,
+    user: WriterUser,
     providers: Providers = Depends(get_tool_providers),
     llm: LLMClient | None = Depends(get_llm),
 ) -> WorkflowRead:
@@ -55,7 +55,7 @@ def execute_workflow(
 def recover_workflow(
     workflow_id: uuid.UUID,
     db: DbSession,
-    user: CurrentUser,
+    user: WriterUser,
     providers: Providers = Depends(get_tool_providers),
     llm: LLMClient | None = Depends(get_llm),
 ) -> WorkflowRead:
@@ -72,7 +72,7 @@ def recover_workflow(
     summary="Create a workflow from a natural-language request (status: draft)",
 )
 def create_workflow(
-    data: WorkflowCreate, request: Request, db: DbSession, user: CurrentUser
+    data: WorkflowCreate, request: Request, db: DbSession, user: WriterUser
 ) -> WorkflowRead:
     return WorkflowRead.model_validate(workflow_service.create_workflow(db, user, data, request))
 
@@ -117,7 +117,7 @@ def list_events(
     responses={**_NOT_FOUND, 409: {"description": "Workflow already finished"}},
 )
 def cancel_workflow(
-    workflow_id: uuid.UUID, request: Request, db: DbSession, user: CurrentUser
+    workflow_id: uuid.UUID, request: Request, db: DbSession, user: WriterUser
 ) -> WorkflowRead:
     return WorkflowRead.model_validate(
         workflow_service.cancel_workflow(db, user, workflow_id, request)
@@ -141,7 +141,7 @@ def plan_workflow(
     workflow_id: uuid.UUID,
     request: Request,
     db: DbSession,
-    user: CurrentUser,
+    user: WriterUser,
     llm: LLMClient | None = Depends(get_llm),
     providers: Providers = Depends(get_tool_providers),
 ) -> WorkflowRead:

@@ -1,7 +1,8 @@
 import { Route, Routes } from "react-router";
 
-import { GuestOnly, RequireAuth } from "./auth/guards";
+import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/guards";
 import AppLayout from "./layouts/AppLayout";
+import AdminPage from "./pages/AdminPage";
 import DashboardPage from "./pages/DashboardPage";
 import ApprovalsPage from "./pages/ApprovalsPage";
 import LoginPage from "./pages/LoginPage";
@@ -34,6 +35,9 @@ export default function App() {
           <Route path="workspace" element={<WorkspacePage />} />
           <Route path="history" element={<HistoryPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="admin" element={<AdminPage />} />
+          </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Route>

@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser, DbSession, get_tool_providers
+from app.api.deps import CurrentUser, DbSession, WriterUser, get_tool_providers
 from app.core.errors import AppError
 from app.llm.base import LLMClient
 from app.llm.factory import get_llm
@@ -29,7 +29,7 @@ def list_approvals(db: DbSession, user: CurrentUser):
 
 @router.post("/{approval_id}/decision", response_model=ApprovalRead)
 def decide_approval(
-    approval_id: uuid.UUID, data: ApprovalDecision, db: DbSession, user: CurrentUser
+    approval_id: uuid.UUID, data: ApprovalDecision, db: DbSession, user: WriterUser
 ):
     return service.decide(db, user, approval_id, data.decision, data.note)
 
@@ -38,7 +38,7 @@ def decide_approval(
 def resume_approved(
     approval_id: uuid.UUID,
     db: DbSession,
-    user: CurrentUser,
+    user: WriterUser,
     providers=Depends(get_tool_providers),
     llm: LLMClient | None = Depends(get_llm),
 ):

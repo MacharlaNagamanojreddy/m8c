@@ -7,6 +7,7 @@ import { cn } from "../components/cn";
 import { PageTransition } from "../components/motion";
 import ThemeToggle from "../components/ThemeToggle";
 import UserMenu from "../components/UserMenu";
+import { useAuth } from "../hooks/useAuth";
 import { NAV_ITEMS } from "../navigation";
 
 function Brand() {
@@ -25,9 +26,11 @@ function Brand() {
 }
 
 function Nav({ onNavigate, idPrefix }: { onNavigate?: () => void; idPrefix: string }) {
+  const { user } = useAuth();
+  const items = NAV_ITEMS.filter((item) => !item.adminOnly || user?.role === "admin");
   return (
     <nav aria-label="Main" className="mt-8 flex flex-col gap-1">
-      {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
+      {items.map(({ to, label, icon: Icon }) => (
         <NavLink key={to} to={to} end={to === "/"} onClick={onNavigate} className="group relative rounded-xl">
           {({ isActive }) => (
             <span className={cn("relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors", isActive ? "text-ink" : "text-ink-muted group-hover:text-ink")}>
@@ -52,6 +55,7 @@ function Nav({ onNavigate, idPrefix }: { onNavigate?: () => void; idPrefix: stri
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const { user } = useAuth();
   const current = NAV_ITEMS.find((item) => (item.to === "/" ? pathname === "/" : pathname.startsWith(item.to)));
 
   return (
@@ -99,6 +103,11 @@ export default function AppLayout() {
             <UserMenu />
           </div>
         </header>
+        {user?.role === "viewer" && (
+          <p role="status" className="mx-3 mt-3 rounded-2xl border border-warning/30 bg-warning/10 px-4 py-2.5 text-sm lg:mx-4">
+            Read-only account: you can look at everything, but not run workflows, approve actions or change tasks.
+          </p>
+        )}
         <PageTransition key={pathname} className="mx-auto max-w-6xl px-4 py-9 sm:px-6">
           <Outlet />
         </PageTransition>

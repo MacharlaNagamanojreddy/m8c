@@ -7,6 +7,7 @@ import { SelectField, TextAreaField } from "../components/fields";
 import FormAlert from "../components/FormAlert";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader, Pagination, cn } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
+import { useCanWrite, READ_ONLY_HINT } from "../hooks/useCanWrite";
 import { formatRelative } from "../lib/format";
 import { options, WORKFLOW_STATUS, WORKFLOW_TYPE } from "../lib/labels";
 import { toApiError } from "../services/api";
@@ -25,6 +26,7 @@ const EXAMPLES: { type: WorkflowType; text: string }[] = [
 ];
 
 function NewWorkflowCard({ onCreated }: { onCreated: (id: string) => void }) {
+  const canWrite = useCanWrite();
   const [request, setRequest] = useState("");
   const [type, setType] = useState<WorkflowType>("general");
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +88,7 @@ function NewWorkflowCard({ onCreated }: { onCreated: (id: string) => void }) {
         </div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <SelectField label="Type" value={type} options={options(WORKFLOW_TYPE)} onChange={setType} className="w-52" />
-          <Button type="submit" variant="primary" disabled={saving}>
+          <Button type="submit" variant="primary" disabled={saving || !canWrite} title={canWrite ? undefined : READ_ONLY_HINT}>
             {saving ? "Creating…" : "Create workflow"}
           </Button>
         </div>

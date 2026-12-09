@@ -8,6 +8,7 @@ import PlanView from "../components/PlanView";
 import StepResults from "../components/StepResults";
 import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader, Skeleton } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
+import { useCanWrite } from "../hooks/useCanWrite";
 import { formatDateTime } from "../lib/format";
 import { WORKFLOW_STATUS, WORKFLOW_TYPE } from "../lib/labels";
 import { toApiError } from "../services/api";
@@ -18,6 +19,7 @@ import NotFoundPage from "./NotFoundPage";
 const TERMINAL: WorkflowStatus[] = ["completed", "failed", "cancelled"];
 
 export default function WorkflowDetailPage() {
+  const canWrite = useCanWrite();
   const { workflowId = "" } = useParams();
   const workflow = useAsync(() => getWorkflow(workflowId), [workflowId]);
   const events = useAsync(() => listWorkflowEvents(workflowId), [workflowId]);
@@ -111,9 +113,9 @@ export default function WorkflowDetailPage() {
                 <Badge tone={WORKFLOW_STATUS[wf.status].tone} pulse={wf.status === "running" || wf.status === "awaiting_approval"}>
                   {WORKFLOW_STATUS[wf.status].label}
                 </Badge>
-                {!TERMINAL.includes(wf.status) && <Button onClick={() => setConfirming(true)}>Cancel workflow</Button>}
-                {wf.status === "draft" && wf.plan && <Button variant="primary" onClick={execute} disabled={executing}>{executing ? "Executing…" : "Execute plan"}</Button>}
-                {wf.status === "running" && <Button variant="primary" onClick={recover} disabled={executing}>{executing ? "Resuming…" : "Resume workflow"}</Button>}
+                {!TERMINAL.includes(wf.status) && <Button onClick={() => setConfirming(true)} disabled={!canWrite}>Cancel workflow</Button>}
+                {wf.status === "draft" && wf.plan && <Button variant="primary" onClick={execute} disabled={executing || !canWrite}>{executing ? "Executing…" : "Execute plan"}</Button>}
+                {wf.status === "running" && <Button variant="primary" onClick={recover} disabled={executing || !canWrite}>{executing ? "Resuming…" : "Resume workflow"}</Button>}
               </>
             }
           />
@@ -136,7 +138,7 @@ export default function WorkflowDetailPage() {
                   description="Steps the agents plan and run, in order."
                   action={
                     wf.status === "draft" ? (
-                      <Button variant="primary" onClick={generatePlan} disabled={planning}>
+                      <Button variant="primary" onClick={generatePlan} disabled={planning || !canWrite}>
                         <Sparkles className="size-4" aria-hidden />
                         {planning ? "Planning…" : wf.steps.length ? "Re-plan" : "Generate plan"}
                       </Button>

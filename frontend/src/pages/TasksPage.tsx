@@ -8,6 +8,7 @@ import { SelectField } from "../components/fields";
 import TaskFormDialog from "../components/TaskFormDialog";
 import { Badge, Button, Card, EmptyState, ErrorBanner, PageHeader, Pagination, cn } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
+import { useCanWrite, READ_ONLY_HINT } from "../hooks/useCanWrite";
 import { useDebounced } from "../hooks/useDebounced";
 import { formatDate, isOverdue } from "../lib/format";
 import { TASK_PRIORITY, TASK_STATUS } from "../lib/labels";
@@ -40,6 +41,7 @@ function statusParam(filter: StatusFilter): TaskStatus[] | undefined {
 }
 
 export default function TasksPage() {
+  const canWrite = useCanWrite();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("open");
   const [sort, setSort] = useState<TaskSort>("-created_at");
@@ -107,6 +109,8 @@ export default function TasksPage() {
         actions={
           <Button
             variant="primary"
+            disabled={!canWrite}
+            title={canWrite ? undefined : READ_ONLY_HINT}
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
@@ -157,6 +161,7 @@ export default function TasksPage() {
                     type="checkbox"
                     checked={done}
                     onChange={() => toggleDone(task)}
+                    disabled={!canWrite}
                     aria-label={done ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
                     className="mt-0.5 size-4 cursor-pointer rounded border-edge accent-brand-500"
                   />
@@ -183,6 +188,7 @@ export default function TasksPage() {
                     <Button
                       variant="ghost"
                       className="px-2"
+                      disabled={!canWrite}
                       onClick={() => {
                         setEditing(task);
                         setFormOpen(true);
@@ -191,7 +197,7 @@ export default function TasksPage() {
                     >
                       <Pencil className="size-4" />
                     </Button>
-                    <Button variant="ghost" className="px-2 hover:text-danger" onClick={() => setDeleting(task)} aria-label={`Delete "${task.title}"`}>
+                    <Button variant="ghost" className="px-2 hover:text-danger" disabled={!canWrite} onClick={() => setDeleting(task)} aria-label={`Delete "${task.title}"`}>
                       <Trash2 className="size-4" />
                     </Button>
                   </div>

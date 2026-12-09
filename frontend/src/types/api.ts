@@ -31,7 +31,7 @@ export interface ApiErrorBody {
   };
 }
 
-export type UserRole = "user" | "admin";
+export type UserRole = "user" | "admin" | "viewer";
 
 export interface User {
   id: string;
@@ -186,4 +186,16 @@ export interface ExecutionPlan {
   approvals_required: number;
   model: string;
   steps: unknown[];
+}
+
+export interface AuditEntry {
+  id: string;
+  created_at: string;
+  action: string;
+  user_id: string | null;
+  user_email: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  details: Record<string, unknown> | null;
+  ip_address: string | null;
 }
