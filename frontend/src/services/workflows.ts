@@ -28,6 +28,8 @@ export const listWorkflows = (query: WorkflowQuery) =>
 export const getWorkflow = (id: string) => call(api.get<Workflow>(`/workflows/${id}`));
 export const createWorkflow = (input: WorkflowInput) => call(api.post<Workflow>("/workflows", input));
 export const cancelWorkflow = (id: string) => call(api.post<Workflow>(`/workflows/${id}/cancel`));
+export const executeWorkflow = (id: string) => call(api.post<Workflow>(`/workflows/${id}/execute`, undefined, { timeout: 150_000 }));
+export const recoverWorkflow = (id: string) => call(api.post<Workflow>(`/workflows/${id}/recover`, undefined, { timeout: 150_000 }));
 export const listWorkflowEvents = (id: string, afterId = 0) =>
   call(api.get<WorkflowEvent[]>(`/workflows/${id}/events`, { params: { after_id: afterId } }));
 

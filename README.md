@@ -6,8 +6,9 @@ An AI platform that accepts business requests in natural language, plans the wor
 calls permitted tools, and **pauses for human approval** before any sensitive action,
 then resumes from durable state.
 
-> Status: **Milestone 5 of 11 complete** — foundation, schema, authentication, task and workflow
-> APIs, the tool registry, and the planner agent. No agent features exist yet; this README only describes what is built and verified.
+> Status: **Milestones 1–7 of 11 complete** — foundation, APIs, tools, planning, PostgreSQL-backed
+> LangGraph execution and recovery, and human approval/resumption. Verification: 233 backend tests
+> and 29 frontend tests pass. Provider and LLM integrations use deterministic fakes in tests.
 
 ## Completion checklist
 
@@ -16,8 +17,8 @@ then resumes from durable state.
 - [x] **M3** Task management and workflow APIs
 - [x] **M4** Tool registry and tool execution framework
 - [x] **M5** Planner agent and structured execution plans
-- [ ] **M6** LangGraph orchestration and persistent state
-- [ ] **M7** Human approval and workflow resumption
+- [x] **M6** LangGraph orchestration and persistent state
+- [x] **M7** Human approval and workflow resumption
 - [ ] **M8** Research, email drafting and meeting workflows
 - [ ] **M9** React dashboard and agent workspace
 - [ ] **M10** Integration, security, testing and bug fixing
@@ -125,8 +126,36 @@ then resumes from durable state.
 - **UI redesign**: dark-first aurora glass with a light toggle, real WebGL scenes (three.js, lazy
   loaded: agent core hero and a particle field), motion (tilt cards, staggered entrances, sliding
   nav, count-up stats), with a CSS fallback when WebGL is unavailable.
-- Tests: 227 backend, 29 frontend. The Claude provider is tested against a fake SDK client; it has
-  not been run against the live API in this environment.
+- The Claude provider is tested against a fake SDK client; it has not been run against the live API
+  in this environment.
+
+### What Milestone 6 delivers
+
+- **LangGraph execution** (`app/graph/`) advances persisted workflow steps in order and stores
+  checkpoints in PostgreSQL using LangGraph's PostgreSQL saver.
+- **Planner-to-tool wiring**: for each selected tool, the execution agent fills that tool's
+  Pydantic input schema from the request, step instructions and completed step outputs. The model
+  cannot select another tool; the registry validates the arguments and the executor enforces
+  permissions and approval gates.
+- **Bounded retries**: retryable tool failures are retried up to three attempts; terminal failures
+  mark the step and workflow failed and are recorded in the event timeline.
+- **Recovery**: `POST /api/v1/workflows/{id}/recover` resumes a running workflow on its persisted
+  thread. A PostgreSQL-backed test interrupts execution after a committed step and verifies that
+  recovery completes the remaining work.
+- Tests cover retry success, retry exhaustion, ordered execution, checkpoints, and recovery. The
+  recovery test simulates interruption at a committed step boundary; it does not kill a process
+  during an external provider call.
+
+### What Milestone 7 delivers
+
+- **Approval API**: list pending approvals, record an authenticated approve/reject decision, and
+  resume an approved action. Decisions and workflow transitions are persisted and audited.
+- **Safety**: sensitive tools pause before their side effect; rejected actions fail without running;
+  approved actions execute once, update the step result, then resume the remaining graph steps.
+- **Frontend**: Approval Center displays pending actions with approve/resume and reject controls.
+- The end-to-end API test covers create → plan → execute → approval pause → approve → resume, using
+  deterministic model and email providers. The fake model supplies both the plan and schema-typed
+  tool arguments; no real external email is sent.
 
 ## Architecture
 

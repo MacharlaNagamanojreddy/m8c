@@ -57,6 +57,9 @@ def migrated_engine():
         conn.execute(text("DROP SCHEMA public CASCADE"))
         conn.execute(text("CREATE SCHEMA public"))
     command.upgrade(Config(str(BACKEND_DIR / "alembic.ini")), "head")
+    from app.graph import setup_checkpointer
+
+    setup_checkpointer(TEST_DATABASE_URL)
     yield engine
     engine.dispose()
 

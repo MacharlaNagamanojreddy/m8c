@@ -4,6 +4,7 @@ import { GuestOnly, RequireAuth } from "./auth/guards";
 import AppLayout from "./layouts/AppLayout";
 import { NAV_ITEMS } from "./navigation";
 import DashboardPage from "./pages/DashboardPage";
+import ApprovalsPage from "./pages/ApprovalsPage";
 import LoginPage from "./pages/LoginPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import PlannedPage from "./pages/PlannedPage";
@@ -14,7 +15,7 @@ import WorkflowDetailPage from "./pages/WorkflowDetailPage";
 import WorkflowsPage from "./pages/WorkflowsPage";
 
 // Pages delivered so far; the rest render a "not built yet" placeholder.
-const BUILT = new Set(["/", "/tasks", "/tools", "/workflows"]);
+const BUILT = new Set(["/", "/tasks", "/tools", "/workflows", "/approvals"]);
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="tools" element={<ToolsPage />} />
           <Route path="workflows" element={<WorkflowsPage />} />
           <Route path="workflows/:workflowId" element={<WorkflowDetailPage />} />
+          <Route path="approvals" element={<ApprovalsPage />} />
           {NAV_ITEMS.filter((item) => !BUILT.has(item.to)).map((item) => (
             <Route key={item.to} path={item.to.slice(1)} element={<PlannedPage item={item} />} />
           ))}

@@ -19,6 +19,9 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    from app.graph import setup_checkpointer
+
+    setup_checkpointer(settings.database_url)
     logger.info(
         "%s %s starting (%s)", settings.app_name, settings.app_version, settings.environment
     )

@@ -1,0 +1,46 @@
+import { Check, ExternalLink, ShieldCheck, X } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router";
+
+import { Badge, Button, Card, CardHeader, EmptyState, ErrorBanner, PageHeader, Skeleton } from "../components/ui";
+import { useAsync } from "../hooks/useAsync";
+import { formatDateTime } from "../lib/format";
+import { toApiError } from "../services/api";
+import { decideApproval, listApprovals, resumeApproval } from "../services/approvals";
+
+export default function ApprovalsPage() {
+  const data = useAsync(listApprovals, []);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function decide(id: string, decision: "approve" | "reject") {
+    setBusy(id); setError(null);
+    try {
+      await decideApproval(id, decision);
+      if (decision === "approve") await resumeApproval(id);
+      data.reload();
+    } catch (err) { setError(toApiError(err).message); }
+    finally { setBusy(null); }
+  }
+
+  return <>
+    <PageHeader icon={ShieldCheck} tone="violet" title="Approval Center" description="Review proposed sensitive actions. Approved actions execute once, then their workflow resumes." />
+    {error && <div className="mb-5"><ErrorBanner message={error} /></div>}
+    {data.error && <ErrorBanner message={data.error.message} onRetry={data.reload} />}
+    {data.loading && !data.data && <div className="space-y-4">{[0, 1].map((i) => <Skeleton key={i} className="h-40" />)}</div>}
+    {data.data?.length === 0 && <Card><EmptyState icon={<Check className="size-6" />} title="No pending approvals" body="When an agent proposes a sensitive action, it will appear here for your decision." /></Card>}
+    <div className="space-y-4">{data.data?.map((item) => <Card key={item.id}>
+      <CardHeader title={item.title} description={`${item.action} · requested ${formatDateTime(item.created_at)}`} action={<Badge tone="warning" pulse>Pending</Badge>} />
+      <div className="space-y-4 p-6">
+        <p className="text-sm text-ink-muted">{item.reason}</p>
+        <pre className="overflow-auto rounded-xl bg-glass-hi p-4 text-xs text-ink-muted">{JSON.stringify(item.payload.arguments ?? item.payload, null, 2)}</pre>
+        {item.expires_at && <p className="text-xs text-ink-muted">Expires {formatDateTime(item.expires_at)}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="primary" disabled={busy === item.id} onClick={() => decide(item.id, "approve")}><Check className="size-4" />Approve and resume</Button>
+          <Button variant="danger" disabled={busy === item.id} onClick={() => decide(item.id, "reject")}><X className="size-4" />Reject</Button>
+          <Link className="ml-auto inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink" to={`/workflows/${item.workflow_id}`}>View workflow <ExternalLink className="size-3" /></Link>
+        </div>
+      </div>
+    </Card>)}</div>
+  </>;
+}

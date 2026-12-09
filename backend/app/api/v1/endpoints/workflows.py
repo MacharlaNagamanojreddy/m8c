@@ -16,6 +16,7 @@ from app.schemas.workflow import (
     WorkflowRead,
     WorkflowSummary,
 )
+from app.services import execution as execution_service
 from app.services import planning as planning_service
 from app.services import workflows as workflow_service
 from app.tools.base import Providers
@@ -24,6 +25,43 @@ from app.tools.registry import get_registry
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
 _NOT_FOUND = {404: {"description": "No such workflow for this user"}}
+
+
+@router.post(
+    "/{workflow_id}/execute",
+    response_model=WorkflowRead,
+    responses={**_NOT_FOUND, 409: {"description": "Workflow cannot execute"}},
+)
+def execute_workflow(
+    workflow_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    providers: Providers = Depends(get_tool_providers),
+    llm: LLMClient | None = Depends(get_llm),
+) -> WorkflowRead:
+    execution_service.start_workflow(db, user, workflow_id, providers, llm)
+    return WorkflowRead.model_validate(
+        workflow_service.get_owned_workflow(db, user, workflow_id, with_steps=True)
+    )
+
+
+@router.post(
+    "/{workflow_id}/recover",
+    response_model=WorkflowRead,
+    responses={**_NOT_FOUND, 409: {"description": "Workflow has no resumable checkpoint"}},
+    summary="Resume a running workflow from its latest PostgreSQL checkpoint",
+)
+def recover_workflow(
+    workflow_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    providers: Providers = Depends(get_tool_providers),
+    llm: LLMClient | None = Depends(get_llm),
+) -> WorkflowRead:
+    execution_service.resume_workflow(db, user, workflow_id, providers, llm)
+    return WorkflowRead.model_validate(
+        workflow_service.get_owned_workflow(db, user, workflow_id, with_steps=True)
+    )
 
 
 @router.post(

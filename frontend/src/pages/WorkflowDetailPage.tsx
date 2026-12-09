@@ -10,7 +10,7 @@ import { useAsync } from "../hooks/useAsync";
 import { formatDateTime } from "../lib/format";
 import { WORKFLOW_STATUS, WORKFLOW_TYPE } from "../lib/labels";
 import { toApiError } from "../services/api";
-import { cancelWorkflow, getWorkflow, listWorkflowEvents, planWorkflow } from "../services/workflows";
+import { cancelWorkflow, executeWorkflow, getWorkflow, listWorkflowEvents, planWorkflow, recoverWorkflow } from "../services/workflows";
 import type { WorkflowStatus } from "../types/api";
 import NotFoundPage from "./NotFoundPage";
 
@@ -24,6 +24,7 @@ export default function WorkflowDetailPage() {
   const [cancelling, setCancelling] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [executing, setExecuting] = useState(false);
 
   if (workflow.error?.status === 404 || workflow.error?.code === "validation_error") return <NotFoundPage />;
 
@@ -57,6 +58,32 @@ export default function WorkflowDetailPage() {
     }
   }
 
+  async function execute() {
+    setExecuting(true);
+    setActionError(null);
+    try {
+      workflow.setData(await executeWorkflow(workflowId));
+    } catch (err) {
+      setActionError(toApiError(err).message);
+    } finally {
+      events.reload();
+      setExecuting(false);
+    }
+  }
+
+  async function recover() {
+    setExecuting(true);
+    setActionError(null);
+    try {
+      workflow.setData(await recoverWorkflow(workflowId));
+    } catch (err) {
+      setActionError(toApiError(err).message);
+    } finally {
+      events.reload();
+      setExecuting(false);
+    }
+  }
+
   return (
     <>
       <Link to="/workflows" className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-muted transition hover:-translate-x-0.5 hover:text-ink">
@@ -84,6 +111,8 @@ export default function WorkflowDetailPage() {
                   {WORKFLOW_STATUS[wf.status].label}
                 </Badge>
                 {!TERMINAL.includes(wf.status) && <Button onClick={() => setConfirming(true)}>Cancel workflow</Button>}
+                {wf.status === "draft" && wf.plan && <Button variant="primary" onClick={execute} disabled={executing}>{executing ? "Executing…" : "Execute plan"}</Button>}
+                {wf.status === "running" && <Button variant="primary" onClick={recover} disabled={executing}>{executing ? "Resuming…" : "Resume workflow"}</Button>}
               </>
             }
           />

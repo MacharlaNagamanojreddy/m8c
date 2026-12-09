@@ -40,11 +40,11 @@ describe("App shell (signed in)", () => {
     expect(await screen.findByText("API unreachable")).toBeInTheDocument();
   });
 
-  it("marks unbuilt pages with their milestone", async () => {
-    mockGet({ "/auth/me": TEST_USER });
+  it("renders the built approval center", async () => {
+    mockGet({ "/auth/me": TEST_USER, "/approvals": [] });
     renderApp("/approvals", { signedIn: true });
     expect(await screen.findByRole("heading", { name: "Approval Center" })).toBeInTheDocument();
-    expect(screen.getByText("Milestone 7")).toBeInTheDocument();
+    expect(await screen.findByText("No pending approvals")).toBeInTheDocument();
   });
 
   it("renders a not-found page for unknown routes", async () => {
