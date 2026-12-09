@@ -1,4 +1,4 @@
-<p align="center"><img src="frontend/public/logo.svg" alt="M8C logo" width="96"></p>
+<p align="center"><img src="docs/m8c-banner.png" alt="M8C logo" width="560"></p>
 
 # M8C
 
@@ -206,10 +206,12 @@ per-client rate limits are per person, not shared by everyone behind the proxy.
 
 ## Logo and opening animation
 
-M8C opens with a short animated intro (logo spring-in, wordmark reveal, fade into the app), played once
-per browser session. Click or press any key to skip; it is skipped automatically for users who prefer
-reduced motion. To use your own logo, replace `frontend/public/logo.svg` (or point `LOGO_SRC` in
-`frontend/src/components/SplashIntro.tsx` at a PNG) and rebuild the frontend.
+M8C opens with a 3D animated intro: a pearl, colour-shifting **M**, figure-eight **8** and open **C** draw
+themselves in as single strokes, a teal light travels around the 8, and the wordmark fades in. It plays
+once per browser session (click or press any key to skip), loads in its own lazy chunk
+(`frontend/src/components/Logo3D.tsx`), and falls back to a short 2D logo animation when WebGL is
+unavailable or the user prefers reduced motion. The sidebar, login screen and favicon use the flat
+tile in `frontend/public/logo.svg`.
 
 ## Free LLM setup
 

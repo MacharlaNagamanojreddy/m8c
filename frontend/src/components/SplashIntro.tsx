@@ -1,10 +1,16 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+
+import { canRender3D } from "../lib/webgl";
+
+// three.js is large: the 3D mark loads in its own chunk and only when WebGL is usable.
+const Logo3D = lazy(() => import("./Logo3D"));
 
 /** Replace public/logo.svg (or change this path) to use a different logo. */
 export const LOGO_SRC = "/logo.svg";
 const SEEN_KEY = "m8c.intro.seen";
-const DURATION_MS = 2400;
+const DURATION_2D_MS = 2400;
+const DURATION_3D_MS = 6200; // glyphs draw in ~3.6s, then the wordmark and a short hold
 
 function shouldPlay(): boolean {
   if (typeof window === "undefined") return false;
@@ -19,6 +25,7 @@ function shouldPlay(): boolean {
 /** Full-screen opening animation, played once per browser session. Click or press a key to skip. */
 export default function SplashIntro() {
   const [visible, setVisible] = useState(shouldPlay);
+  const [use3D] = useState(canRender3D);
 
   useEffect(() => {
     if (!visible) return;
@@ -27,14 +34,14 @@ export default function SplashIntro() {
     } catch {
       /* private mode: the intro just plays again next time */
     }
-    const timer = window.setTimeout(() => setVisible(false), DURATION_MS);
+    const timer = window.setTimeout(() => setVisible(false), use3D ? DURATION_3D_MS : DURATION_2D_MS);
     const skip = () => setVisible(false);
     window.addEventListener("keydown", skip);
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("keydown", skip);
     };
-  }, [visible]);
+  }, [visible, use3D]);
 
   return (
     <AnimatePresence>
@@ -48,6 +55,10 @@ export default function SplashIntro() {
           exit={{ opacity: 0, scale: 1.04, filter: "blur(8px)" }}
           transition={{ duration: 0.6, ease: "easeInOut" }}
         >
+          {use3D ? (
+            <Mark3D />
+          ) : (
+            <>
           <motion.span
             aria-hidden
             className="absolute size-[34rem] rounded-full bg-brand-500/30 blur-3xl"
@@ -88,8 +99,45 @@ export default function SplashIntro() {
               AI agents. You stay in control.
             </motion.p>
           </div>
+            </>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** The 3D M8C mark with its wordmark, rule and skip hint. */
+function Mark3D() {
+  return (
+    <>
+      <Suspense fallback={null}>
+        <Logo3D className="absolute inset-0" />
+      </Suspense>
+      <div className="pointer-events-none absolute inset-x-0 top-[71%] text-center">
+        <motion.p
+          className="inline-block bg-gradient-to-b from-white from-20% to-[#9fb0c6] bg-clip-text text-[clamp(40px,7.2vw,92px)] font-semibold leading-none text-transparent"
+          initial={{ opacity: 0, letterSpacing: "0.7em", filter: "blur(8px)", marginRight: "-0.7em" }}
+          animate={{ opacity: 1, letterSpacing: "0.34em", filter: "blur(0px)", marginRight: "-0.34em" }}
+          transition={{ duration: 1.6, delay: 2.5, ease: [0.2, 0.8, 0.2, 1] }}
+        >
+          M8C
+        </motion.p>
+        <motion.div
+          className="mx-auto mt-5 h-px bg-gradient-to-r from-transparent via-teal-400 to-transparent"
+          initial={{ width: 0 }}
+          animate={{ width: "min(40vw, 420px)" }}
+          transition={{ duration: 1.6, delay: 3.6, ease: [0.2, 0.8, 0.2, 1] }}
+        />
+      </div>
+      <motion.p
+        className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-[11px] uppercase tracking-[0.24em] text-white/40"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 1.5, delay: 4.6 }}
+      >
+        Click or press any key to skip
+      </motion.p>
+    </>
   );
 }
