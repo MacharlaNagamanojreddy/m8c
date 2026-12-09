@@ -29,7 +29,16 @@ def _instruction_arguments(step: WorkflowStep, tool_name: str) -> dict | None:
     fields = spec.input_model.model_fields
     required = [name for name, field in fields.items() if field.is_required()]
     if len(required) == 1 and required[0] in {"query", "topic", "content", "text", "request"}:
-        return {required[0]: (step.input or {}).get("instructions", "")}
+        text = str((step.input or {}).get("instructions", ""))
+        limit = next(
+            (m.max_length for m in fields[required[0]].metadata if hasattr(m, "max_length")),
+            None,
+        )
+        if limit and len(text) > limit:
+            # A planner's instruction can be longer than the tool allows. Trim at a word
+            # boundary instead of failing the whole workflow on a length rule.
+            text = text[:limit].rsplit(" ", 1)[0].rstrip(" ,;:.") or text[:limit]
+        return {required[0]: text}
     return None
 
 
@@ -163,7 +172,14 @@ def advance(
     )
     step = db.get(WorkflowStep, step.id)
     workflow = db.get(Workflow, workflow_id)
-    if result.status.value == "awaiting_approval":
+    manual_review_pending = (
+        result.succeeded
+        and step.tool_name == "request_human_approval"
+        and (result.result or {}).get("status") == "pending"
+    )
+    if manual_review_pending:
+        step.output = result.result
+    if result.status.value == "awaiting_approval" or manual_review_pending:
         step.status = StepStatus.AWAITING_APPROVAL
         workflow.status = WorkflowStatus.AWAITING_APPROVAL
         record_event(

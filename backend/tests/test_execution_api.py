@@ -388,3 +388,14 @@ def test_templates_endpoint_lists_the_four_use_cases(db_client, db):
     db_client.headers.update(auth_headers(make_user(db)))
     keys = {t["key"] for t in db_client.get("/api/v1/workflow-templates").json()}
     assert keys == {"research", "email", "meeting", "tasks"}
+
+
+def test_long_step_instructions_are_trimmed_to_the_tool_limit():
+    from app.models import WorkflowStep
+    from app.services.execution import _instruction_arguments
+
+    step = WorkflowStep(name="s", input={"instructions": "find free models " * 40})
+    args = _instruction_arguments(step, "search_information")
+    assert args is not None
+    assert 0 < len(args["query"]) <= 300
+    assert args["query"].startswith("find free models")

@@ -45,6 +45,7 @@ def test_sends_schema_and_model():
 
     call(llm(handler))
     assert '"json_schema"' in seen["body"] and '"model":"m"' in seen["body"].replace(" ", "")
+    assert '"temperature":0' in seen["body"].replace(" ", "")
 
 
 @pytest.mark.parametrize(
@@ -74,3 +75,23 @@ def test_gzip_encoded_reply_is_decoded():
     )
     resp = httpx.Response(200, content=payload, headers={"content-encoding": "gzip"})
     assert call(llm(lambda r: resp)).parsed.answer == "z"
+
+
+def test_strict_schema_forbids_extra_keys_and_requires_every_property():
+    from pydantic import BaseModel
+
+    from app.llm.openrouter_provider import strict_schema
+
+    class Inner(BaseModel):
+        a: int
+
+    class Outer(BaseModel):
+        title: str
+        note: str | None = None
+        inner: Inner
+
+    schema = strict_schema(Outer.model_json_schema())
+    assert schema["additionalProperties"] is False
+    assert schema["required"] == ["title", "note", "inner"]
+    inner = schema["$defs"]["Inner"]
+    assert inner["additionalProperties"] is False and inner["required"] == ["a"]

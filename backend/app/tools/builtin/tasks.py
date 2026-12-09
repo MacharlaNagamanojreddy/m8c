@@ -69,10 +69,21 @@ def list_tasks(ctx: ToolContext, args: ListTasksInput) -> ListTasksOutput:
 
 
 class CreateTaskInput(ToolInput):
-    title: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=5000)
-    priority: TaskPriority = TaskPriority.MEDIUM
-    due_at: AwareDatetime | None = None
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Short task name only, a few words. Never put priority, dates or notes here.",
+    )
+    description: str | None = Field(
+        default=None, max_length=5000, description="Optional extra detail; null if none given."
+    )
+    priority: TaskPriority = Field(
+        default=TaskPriority.MEDIUM,
+        description="Exactly the priority the user asked for (low, medium, high or urgent).",
+    )
+    due_at: AwareDatetime | None = Field(
+        default=None, description="ISO 8601 date-time with timezone, or null if none given."
+    )
 
     @field_validator("title")
     @classmethod

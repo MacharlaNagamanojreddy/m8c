@@ -105,3 +105,120 @@ def test_approved_send_without_provider_fails_the_workflow_and_sends_nothing(app
     assert body["status"] == "failed"
     assert body["steps"][0]["status"] == "failed"
     assert "nothing was sent" in body["error"].lower()
+
+
+def test_approving_a_manual_review_resumes_and_finishes_the_workflow(app, db_client, db):
+    user = make_user(db)
+    app.dependency_overrides[get_tool_providers] = lambda: Providers(email=FakeEmail())
+    app.dependency_overrides[get_llm] = lambda: None
+    db_client.headers.update(auth_headers(user))
+    wf = Workflow(
+        owner_id=user.id,
+        title="t",
+        request="Review then continue",
+        status=WorkflowStatus.DRAFT,
+        plan={"objective": "x"},
+    )
+    db.add(wf)
+    db.flush()
+    db.add(
+        WorkflowStep(
+            workflow_id=wf.id,
+            position=0,
+            name="Ask a person",
+            agent=AgentRole.EXECUTION,
+            tool_name="request_human_approval",
+            input={
+                "arguments": {
+                    "title": "Check the plan",
+                    "reason": "A person must confirm",
+                    "proposed_action": "Continue with the next step",
+                },
+                "requires_approval": False,
+            },
+        )
+    )
+    db.add(
+        WorkflowStep(
+            workflow_id=wf.id,
+            position=1,
+            name="Wrap up",
+            agent=AgentRole.EXECUTION,
+            depends_on=[0],
+        )
+    )
+    db.commit()
+
+    paused = db_client.post(f"/api/v1/workflows/{wf.id}/execute")
+    assert paused.status_code == 200
+    assert paused.json()["status"] == "awaiting_approval"
+    approval = db_client.get("/api/v1/approvals").json()[0]
+    # Resuming before a decision is refused.
+    assert db_client.post(f"/api/v1/approvals/{approval['id']}/resume").status_code == 409
+    assert (
+        db_client.post(
+            f"/api/v1/approvals/{approval['id']}/decision", json={"decision": "approve"}
+        ).status_code
+        == 200
+    )
+    done = db_client.post(f"/api/v1/approvals/{approval['id']}/resume")
+    assert done.status_code == 200, done.text
+    body = done.json()
+    assert body["status"] == "completed"
+    outputs = {s["position"]: s for s in body["steps"]}
+    assert outputs[0]["status"] == "completed"
+    assert outputs[0]["output"]["decision"] == "approved"
+    assert outputs[1]["status"] == "completed"
+
+
+def test_rejecting_a_manual_review_stops_the_workflow(app, db_client, db):
+    user = make_user(db)
+    app.dependency_overrides[get_tool_providers] = lambda: Providers(email=FakeEmail())
+    app.dependency_overrides[get_llm] = lambda: None
+    db_client.headers.update(auth_headers(user))
+    wf = Workflow(
+        owner_id=user.id,
+        title="t",
+        request="Review then continue",
+        status=WorkflowStatus.DRAFT,
+        plan={"objective": "x"},
+    )
+    db.add(wf)
+    db.flush()
+    db.add(
+        WorkflowStep(
+            workflow_id=wf.id,
+            position=0,
+            name="Ask a person",
+            agent=AgentRole.EXECUTION,
+            tool_name="request_human_approval",
+            input={
+                "arguments": {
+                    "title": "Check",
+                    "reason": "A person must confirm",
+                    "proposed_action": "Continue",
+                }
+            },
+        )
+    )
+    db.add(
+        WorkflowStep(
+            workflow_id=wf.id,
+            position=1,
+            name="Wrap up",
+            agent=AgentRole.EXECUTION,
+            depends_on=[0],
+        )
+    )
+    db.commit()
+    assert db_client.post(f"/api/v1/workflows/{wf.id}/execute").json()["status"] == (
+        "awaiting_approval"
+    )
+    approval = db_client.get("/api/v1/approvals").json()[0]
+    rejected = db_client.post(
+        f"/api/v1/approvals/{approval['id']}/decision", json={"decision": "reject"}
+    )
+    assert rejected.status_code == 200
+    final = db_client.get(f"/api/v1/workflows/{wf.id}").json()
+    assert final["status"] in ("failed", "cancelled")
+    assert {s["position"]: s["status"] for s in final["steps"]}[1] != "completed"

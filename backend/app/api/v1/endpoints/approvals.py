@@ -52,6 +52,25 @@ def resume_approved(
     if approval.status != ApprovalStatus.APPROVED or approval.decided_by_id != user.id:
         raise AppError("Approve this action before resuming.", status_code=409, code="not_approved")
     wf = get_owned_workflow(db, user, approval.workflow_id, with_steps=True)
+    if approval.tool_execution_id is None and "tool" not in approval.payload:
+        # Manual review (request_human_approval): a person decided, nothing is executed.
+        # Record that decision on the step and continue with the remaining steps.
+        step = db.get(WorkflowStep, approval.step_id) if approval.step_id else None
+        if step is not None and step.status != StepStatus.COMPLETED:
+            step.status = StepStatus.COMPLETED
+            step.output = {
+                "decision": "approved",
+                "approval_id": str(approval.id),
+                "note": "A person approved this manual review. No tool was run by this approval.",
+            }
+            step.error = None
+            step.completed_at = datetime.now(UTC)
+            record_event(
+                db, wf, "step.completed", f"Step completed: {step.name}", step_id=step.id
+            )
+            db.commit()
+        execution.resume_workflow(db, user, wf.id, providers, llm)
+        return WorkflowRead.model_validate(get_owned_workflow(db, user, wf.id, with_steps=True))
     ctx = build_context(db, user, wf, step_id=approval.step_id, providers=providers)
     result = execute_approved(get_registry(), ctx, approval.id)
     if not result.succeeded and not result.retryable:

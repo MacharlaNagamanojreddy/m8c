@@ -48,7 +48,9 @@ export default function PlanView({ plan, steps }: { plan: ExecutionPlan | null; 
             ) : (
               <Badge tone="success">No approvals needed</Badge>
             )}
-            <span className="text-xs text-ink-muted">Proposed by {plan.model}. Nothing has run.</span>
+            <span className="text-xs text-ink-muted">
+              Proposed by {plan.model}.{steps.every((s) => s.status === "pending") ? " Nothing has run." : ""}
+            </span>
           </div>
           <Notes icon={Lightbulb} title="Assumptions" items={plan.assumptions} tone="info" />
           <Notes icon={HelpCircle} title="Open questions" items={plan.open_questions} tone="warning" />

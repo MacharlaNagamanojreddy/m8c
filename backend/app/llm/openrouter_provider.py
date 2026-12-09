@@ -18,6 +18,27 @@ logger = logging.getLogger(__name__)
 BASE_URL = "https://openrouter.ai/api/v1"
 
 
+def strict_schema(schema: dict) -> dict:
+    """Strict JSON-schema form: every object forbids extra keys and lists all its properties
+    as required. Free models follow this far more reliably than a loose schema; the reply is
+    still validated against the Pydantic model afterwards."""
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("type") == "object" or "properties" in node:
+                node["additionalProperties"] = False
+                node["required"] = list(node.get("properties", {}))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    result = json.loads(json.dumps(schema))
+    walk(result)
+    return result
+
+
 def _strip_fences(text: str) -> str:
     text = text.strip()
     if text.startswith("```"):
@@ -66,23 +87,19 @@ class OpenRouterLLM:
     def parse(
         self, *, system: str, user: str, output_model: type[T], max_tokens: int
     ) -> LLMResult[T]:
-        schema = output_model.model_json_schema()
+        schema = strict_schema(output_model.model_json_schema())
         body = {
             "model": self.model,
             "max_tokens": max_tokens,
+            # Structured plans and tool arguments should be deterministic, not creative.
+            "temperature": 0,
             "messages": [
-                {
-                    "role": "system",
-                    "content": system
-                    + "\n\nRespond with a single JSON object matching this JSON schema and "
-                    + "nothing else:\n"
-                    + json.dumps(schema),
-                },
+                {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
             "response_format": {
                 "type": "json_schema",
-                "json_schema": {"name": output_model.__name__, "schema": schema},
+                "json_schema": {"name": output_model.__name__, "strict": True, "schema": schema},
             },
         }
         try:

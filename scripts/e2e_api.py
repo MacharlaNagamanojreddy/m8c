@@ -90,7 +90,12 @@ check("other user list is empty", b.get("/tasks").json()["total"] == 0)
 # --- tools & templates ----------------------------------------------------------------
 tools = a.get("/tools").json()
 check("9 tools listed", len(tools) == 9)
-check("send_email requires approval", next(x for x in tools if x["name"] == "send_email")["requires_approval"])
+send_tool = next(x for x in tools if x["name"] == "send_email")
+check("send_email requires approval", send_tool["requires_approval"])
+# Never send a real email from a test run: only approve a send when no provider is configured.
+REAL_EMAIL_ON = bool(send_tool["available"])
+if REAL_EMAIL_ON:
+    print("      NOTE: a real email provider is configured, so approvals below are REJECTED, not sent.")
 check("no endpoint runs a tool directly", a.post("/tools/send_email/run", json={}).status_code in (404, 405))
 check("4 templates", len(a.get("/workflow-templates").json()) == 4)
 
@@ -125,10 +130,17 @@ if p.status_code == 200:
             check("other user cannot see approval", b.get("/approvals").json() == [])
             check("other user cannot decide", b.post(f"/approvals/{ap['id']}/decision", json={"decision": "approve"}).status_code == 404)
             check("resume before approval refused", a.post(f"/approvals/{ap['id']}/resume").status_code in (409, 400, 422))
-            check("approve 200", a.post(f"/approvals/{ap['id']}/decision", json={"decision": "approve"}).status_code == 200)
+            decision = "reject" if REAL_EMAIL_ON else "approve"
+            check(f"{decision} 200", a.post(f"/approvals/{ap['id']}/decision", json={"decision": decision}).status_code == 200)
             check("decide twice 409", a.post(f"/approvals/{ap['id']}/decision", json={"decision": "reject"}).status_code == 409)
-            res = a.post(f"/approvals/{ap['id']}/resume")
-            check("resume 200", res.status_code == 200, res.text[:200])
+            if REAL_EMAIL_ON:
+                final = a.get(f"/workflows/{wid}").json()
+                check("rejected send never ran", final["status"] in ("failed", "cancelled"))
+                res = None
+            else:
+                res = a.post(f"/approvals/{ap['id']}/resume")
+            if res is not None:
+                check("resume 200", res.status_code == 200, res.text[:200])
             final = a.get(f"/workflows/{wid}").json()
             send_step = next(s for s in final["steps"] if s["tool_name"] == "send_email")
             print("      send step:", send_step["status"], str(send_step["output"] or send_step["error"])[:120])
