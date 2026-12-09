@@ -3,6 +3,7 @@ import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 
 import { cn } from "../components/ui";
+import UserMenu from "../components/UserMenu";
 import { NAV_ITEMS } from "../navigation";
 
 function Brand() {
@@ -79,6 +80,9 @@ export default function AppLayout() {
             Workspace <span className="mx-1.5 text-gray-300">/</span>
             <span className="font-medium text-ink">{current?.label ?? "Not found"}</span>
           </p>
+          <div className="ml-auto">
+            <UserMenu />
+          </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <Outlet />

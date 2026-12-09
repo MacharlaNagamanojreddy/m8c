@@ -67,11 +67,11 @@ flowchart LR
 
 | Package | Role | Status |
 |---|---|---|
-| `app/core` | Settings, logging, error envelope, request-ID middleware | Milestone 1 ✅ |
-| `app/api/v1` | Versioned routers (health today) | Milestone 1 ✅ |
+| `app/core` | Settings, logging, error envelope, request-ID middleware, security, rate limits | Milestone 1–2 ✅ |
+| `app/api/v1` | Versioned routers: health, auth | Milestone 1–2 ✅ |
 | `app/db` | Engine, sessions, declarative base with naming convention | Milestone 1 ✅ |
-| `app/services` | Business logic (health checks today) | Milestone 1 ✅ |
-| `app/models`, `app/schemas` | ORM models and API schemas | Milestone 2 |
+| `app/services` | Business logic: health, auth, audit | Milestone 1–2 ✅ |
+| `app/models`, `app/schemas` | ORM models ([docs/DATABASE.md](DATABASE.md)) and API schemas | Milestone 2 ✅ |
 | `app/tools` | Tool registry and execution framework | Milestone 4 |
 | `app/agents` | Planner, research, execution, reviewer | Milestone 5 |
 | `app/graph` | LangGraph state machine and checkpointer | Milestone 6 |
@@ -90,3 +90,7 @@ flowchart LR
   failure; unexpected exceptions are logged with a request ID and never leaked.
 - **Same-origin API.** Vite proxies `/api` in development and nginx does in Docker, so the
   SPA uses relative URLs and CORS is a fallback, not a requirement.
+- **Authentication is stateless JWT with a database check.** The token proves identity,
+  but every request also loads the user, so deactivation takes effect immediately.
+- **Login failures are indistinguishable.** Unknown email and wrong password return the
+  same message and cost the same bcrypt time.

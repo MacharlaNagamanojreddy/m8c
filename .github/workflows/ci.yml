@@ -23,6 +23,7 @@ jobs:
           --health-cmd "pg_isready -U abp_user" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql+psycopg://abp_user:abp_password@localhost:5432/agentic_automation
+      TEST_DATABASE_URL: postgresql+psycopg://abp_user:abp_password@localhost:5432/agentic_automation_test
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6

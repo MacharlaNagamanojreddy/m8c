@@ -1,12 +1,33 @@
 import axios, { AxiosError } from "axios";
 
-import type { ApiErrorBody } from "../types/api";
+import type { ApiErrorBody, ValidationIssue } from "../types/api";
+import { tokenStore } from "./tokenStore";
 
-/** Single HTTP client. Auth headers and token refresh attach here in Milestone 2. */
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
   timeout: 15_000,
   headers: { "Content-Type": "application/json" },
+});
+
+api.interceptors.request.use((config) => {
+  const token = tokenStore.get();
+  if (token) config.headers.set("Authorization", `Bearer ${token}`);
+  return config;
+});
+
+/** Fired when an authenticated request is refused, so the app can return to sign-in. */
+export const SESSION_EXPIRED_EVENT = "aba:session-expired";
+
+api.interceptors.response.use(undefined, (error: unknown) => {
+  if (axios.isAxiosError(error) && error.response?.status === 401) {
+    const url = error.config?.url ?? "";
+    // A wrong password on /auth/login is a form error, not an expired session.
+    if (!url.startsWith("/auth/login") && !url.startsWith("/auth/register") && tokenStore.get()) {
+      tokenStore.clear();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
+  }
+  return Promise.reject(error);
 });
 
 export class ApiError extends Error {
@@ -15,11 +36,23 @@ export class ApiError extends Error {
     readonly status: number | null,
     readonly code: string,
     readonly requestId?: string,
-    // Readiness answers 503 with a useful body; callers may want it.
+    // Readiness answers 503 with a useful body; validation errors carry field details.
     readonly data?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
+  }
+
+  /** Field-level messages from a 422, keyed by field name. */
+  fieldErrors(): Record<string, string> {
+    const details = (this.data as ApiErrorBody | undefined)?.error?.details;
+    if (this.code !== "validation_error" || !Array.isArray(details)) return {};
+    const out: Record<string, string> = {};
+    for (const issue of details as ValidationIssue[]) {
+      const field = String(issue.loc.at(-1));
+      out[field] ??= issue.msg.replace(/^Value error, /, "");
+    }
+    return out;
   }
 }
 

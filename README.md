@@ -6,13 +6,13 @@ An AI platform that accepts business requests in natural language, plans the wor
 calls permitted tools, and **pauses for human approval** before any sensitive action,
 then resumes from durable state.
 
-> Status: **Milestone 1 of 11 complete** — project foundation. No agent features exist
-> yet; this README only describes what is built and verified.
+> Status: **Milestone 2 of 11 complete** — foundation, database schema and authentication.
+> No agent features exist yet; this README only describes what is built and verified.
 
 ## Completion checklist
 
 - [x] **M1** Project initialization and architecture
-- [ ] **M2** PostgreSQL models, Alembic migrations, JWT authentication
+- [x] **M2** PostgreSQL models, Alembic migrations, JWT authentication
 - [ ] **M3** Task management and workflow APIs
 - [ ] **M4** Tool registry and tool execution framework
 - [ ] **M5** Planner agent and structured execution plans
@@ -37,7 +37,27 @@ then resumes from durable state.
   routed, dashboard with live system status. Unbuilt pages say so and name their milestone.
 - Dockerfiles, `docker-compose.yml` (Postgres, Redis, backend, nginx frontend), GitHub
   Actions CI.
-- Tests: 15 backend (pytest), 4 frontend (Vitest + Testing Library).
+
+### What Milestone 2 delivers
+
+- **Eight tables** (users, workflows, workflow_steps, workflow_events, tasks,
+  tool_executions, approval_requests, audit_logs) with UUID keys, foreign keys with
+  deliberate cascade rules, CHECK-constrained statuses, owner-first composite indexes,
+  a partial unique index allowing one pending approval per step, and unique idempotency
+  keys. See [docs/DATABASE.md](docs/DATABASE.md).
+- **One reviewed Alembic migration**, verified to upgrade, downgrade and re-upgrade; a test
+  fails if models drift from migrations.
+- **JWT authentication**: register, login, `/me`. bcrypt hashing (cost 12), HS256 tokens
+  with pinned algorithm and required claims, deactivated or deleted users lose access
+  immediately, identical error and timing for unknown email vs wrong password.
+- **Audit log** entries for registration, login and failed login (never the password),
+  committed with the change and tagged with IP and request ID.
+- **Rate limiting** on login (10 per 5 min per IP+email) and register (5 per hour per IP),
+  with `Retry-After`. In-process for now; moves to Redis with background workers.
+- **Frontend**: login and register pages, client-side validation mirroring the server,
+  field-level server errors, protected routes with return-to-page, session restore on
+  reload, automatic sign-out when the API rejects the token, account menu.
+- Tests: 45 backend (pytest, against a real PostgreSQL test database), 11 frontend.
 
 ## Architecture
 
@@ -93,8 +113,10 @@ Prerequisites: Python 3.12+, Node 22+, PostgreSQL 16+ (Redis optional for now).
 
 ### 1. Database
 
+`CREATEDB` lets the test suite create its own `agentic_automation_test` database.
+
 ```bash
-psql -d postgres -c "CREATE ROLE abp_user LOGIN PASSWORD 'abp_password';"
+psql -d postgres -c "CREATE ROLE abp_user LOGIN CREATEDB PASSWORD 'abp_password';"
 ```
 
 ```bash
@@ -136,6 +158,11 @@ App: http://localhost:8080 · API docs: http://localhost:8000/docs
 
 ## Tests and checks
 
+Backend tests need PostgreSQL. They use `TEST_DATABASE_URL` (default
+`postgresql+psycopg://abp_user:abp_password@localhost:5432/agentic_automation_test`),
+migrate it with Alembic, and run each test in a rolled-back transaction. The fixture
+refuses any database whose name does not end in `_test`.
+
 ```bash
 cd backend && ruff check . && ruff format --check . && pytest
 ```
@@ -150,6 +177,12 @@ cd frontend && npm run build && npm test
 |---|---|---|
 | GET | `/api/v1/health` | Liveness: service, version, environment |
 | GET | `/api/v1/health/ready` | Readiness: per-dependency status; 503 if a required one fails |
+| POST | `/api/v1/auth/register` | Create account → 201 with token and user; 409 duplicate; 422 weak password |
+| POST | `/api/v1/auth/login` | Email + password → token and user; 401 on any failure; 429 when rate limited |
+| GET | `/api/v1/auth/me` | Current user; 401 without a valid bearer token |
+
+Authenticated requests send `Authorization: Bearer <access_token>`. In `/docs`, use the
+**Authorize** button with a token from login.
 
 Errors always use:
 
