@@ -41,4 +41,24 @@ describe("SplashIntro", () => {
     act(() => replayIntro());
     expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
   });
+
+  it("still plays for people who prefer reduced motion (as a calm fade)", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes("reduce"),
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      onchange: null,
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      render(<SplashIntro />);
+      expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });
