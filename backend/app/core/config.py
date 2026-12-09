@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Extra OpenRouter models tried in order when the main one is rate limited or fails.
     llm_fallback_models: Annotated[list[str], NoDecode] = []
     llm_total_budget_seconds: float = Field(default=90.0, ge=10, le=600)
+    # Safety net against surprise bills: OpenRouter models must be free unless this is set.
+    llm_allow_paid_models: bool = False
     llm_max_output_tokens: int = Field(default=16000, ge=1000, le=64000)
 
     # Tools. Each external integration is off until configured; an unconfigured tool reports
@@ -104,6 +106,17 @@ class Settings(BaseSettings):
     def _providers_are_complete(self) -> "Settings":
         if self.llm_provider == "openrouter" and not self.openrouter_api_key:
             raise ValueError("OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter.")
+        if self.llm_provider == "openrouter" and not self.llm_allow_paid_models:
+            paid = [
+                m
+                for m in [self.llm_model, *self.llm_fallback_models]
+                if not (m.endswith(":free") or m == "openrouter/free")
+            ]
+            if paid:
+                raise ValueError(
+                    f"Refusing non-free OpenRouter model(s) {paid}: they can cost money. "
+                    "Use a ':free' model, or set LLM_ALLOW_PAID_MODELS=true to allow it."
+                )
         if self.search_provider == "tavily" and not self.tavily_api_key:
             raise ValueError("TAVILY_API_KEY is required when SEARCH_PROVIDER=tavily.")
         if self.email_provider == "smtp" and not (self.smtp_host and self.email_from):

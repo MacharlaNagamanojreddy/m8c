@@ -213,7 +213,8 @@ reduced motion. To use your own logo, replace `frontend/public/logo.svg` (or poi
 
 ## Free LLM setup
 
-No paid key is needed. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
+No paid key is needed, and M8C refuses to start with a non-free OpenRouter model (anything not ending in
+`:free`) unless you set `LLM_ALLOW_PAID_MODELS=true`, so a typo cannot cost you money. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
 and a free model that supports JSON-schema output, for example
 `LLM_MODEL=meta/muse-ember-1.1:free` (fast and reliable in testing). `openrouter/free` picks a
 random model and is often slow or returns invalid JSON. OpenRouter caps most free models at 50 requests a day, so set

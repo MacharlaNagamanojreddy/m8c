@@ -89,3 +89,13 @@ def test_factory_without_fallbacks_returns_the_plain_client():
         llm_provider="openrouter", openrouter_api_key="k", llm_model="m:free", _env_file=None
     )
     assert not isinstance(build_llm(s), FallbackLLM)
+
+
+def test_paid_openrouter_models_are_refused_unless_explicitly_allowed():
+    base = dict(llm_provider="openrouter", openrouter_api_key="k", _env_file=None)
+    with pytest.raises(ValueError, match="can cost money"):
+        Settings(llm_model="anthropic/claude-sonnet-4.5", **base)
+    with pytest.raises(ValueError, match="can cost money"):
+        Settings(llm_model="a:free", llm_fallback_models="openai/gpt-5", **base)
+    Settings(llm_model="openrouter/free", llm_fallback_models="b:free", **base)
+    Settings(llm_model="anthropic/claude-sonnet-4.5", llm_allow_paid_models=True, **base)
