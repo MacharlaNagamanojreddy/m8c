@@ -8,7 +8,9 @@ const Logo3D = lazy(() => import("./Logo3D"));
 
 /** Replace public/logo.svg (or change this path) to use a different logo. */
 export const LOGO_SRC = "/logo.svg";
-const SEEN_KEY = "m8c.intro.seen";
+// Set to "1" in sessionStorage (automation, screenshots) to suppress the intro. Normal visitors see it
+// on every page load and hard refresh.
+const SKIP_KEY = "m8c.intro.skip";
 const REPLAY_EVENT = "m8c:replay-intro";
 
 /** Play the opening animation again (used by the account menu). */
@@ -22,13 +24,13 @@ function shouldPlay(): boolean {
   if (typeof window === "undefined") return false;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return false;
   try {
-    return sessionStorage.getItem(SEEN_KEY) !== "1";
+    return sessionStorage.getItem(SKIP_KEY) !== "1";
   } catch {
-    return false;
+    return true;
   }
 }
 
-/** Full-screen opening animation, played once per browser session. Click or press a key to skip. */
+/** Full-screen opening animation, played on every page load and hard refresh. Click or press a key to skip. */
 export default function SplashIntro() {
   const [visible, setVisible] = useState(shouldPlay);
   const [use3D] = useState(canRender3D);
@@ -41,11 +43,6 @@ export default function SplashIntro() {
 
   useEffect(() => {
     if (!visible) return;
-    try {
-      sessionStorage.setItem(SEEN_KEY, "1");
-    } catch {
-      /* private mode: the intro just plays again next time */
-    }
     const timer = window.setTimeout(() => setVisible(false), use3D ? DURATION_3D_MS : DURATION_2D_MS);
     const skip = () => setVisible(false);
     window.addEventListener("keydown", skip);

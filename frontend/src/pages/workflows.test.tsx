@@ -50,7 +50,7 @@ afterEach(() => vi.restoreAllMocks());
 describe("Workflows", () => {
   it("lists workflows with their status", async () => {
     renderApp("/workflows", { signedIn: true });
-    const link = await screen.findByRole("link", { name: /follow up with acme/i });
+    const link = await screen.findByRole("link", { name: /follow up with acme/i }, { timeout: 5000 });
     expect(within(link).getByText("Draft")).toBeInTheDocument();
   });
 

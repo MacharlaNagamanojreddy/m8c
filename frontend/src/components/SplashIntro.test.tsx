@@ -1,37 +1,41 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import SplashIntro, { replayIntro } from "./SplashIntro";
 
 describe("SplashIntro", () => {
   beforeEach(() => sessionStorage.clear());
-  afterEach(() => vi.useRealTimers());
 
-  it("plays once per session and can be skipped with a click", () => {
+  it("plays on every load and can be skipped with a click", async () => {
     render(<SplashIntro />);
     expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
     expect(screen.getByAltText("M8C")).toHaveAttribute("src", "/logo.svg");
     fireEvent.click(screen.getByTestId("splash-intro"));
-    expect(sessionStorage.getItem("m8c.intro.seen")).toBe("1");
+    await waitFor(() => expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument());
   });
 
-  it("does not play again in the same session", () => {
-    sessionStorage.setItem("m8c.intro.seen", "1");
+  it("plays again on the next load (hard refresh)", () => {
+    const first = render(<SplashIntro />);
+    first.unmount();
+    render(<SplashIntro />);
+    expect(screen.getByTestId("splash-intro")).toBeInTheDocument();
+  });
+
+  it("stays off when automation asks to skip it", () => {
+    sessionStorage.setItem("m8c.intro.skip", "1");
     render(<SplashIntro />);
     expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument();
   });
 
-  it("closes by itself", () => {
-    vi.useFakeTimers();
+  it("closes by itself", async () => {
     render(<SplashIntro />);
-    act(() => {
-      vi.advanceTimersByTime(2500);
+    await waitFor(() => expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument(), {
+      timeout: 6000,
     });
-    expect(sessionStorage.getItem("m8c.intro.seen")).toBe("1");
-  });
+  }, 10000);
 
   it("can be replayed on request", () => {
-    sessionStorage.setItem("m8c.intro.seen", "1");
+    sessionStorage.setItem("m8c.intro.skip", "1");
     render(<SplashIntro />);
     expect(screen.queryByTestId("splash-intro")).not.toBeInTheDocument();
     act(() => replayIntro());
