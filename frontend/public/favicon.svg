@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#121a2e"/><stop offset="1" stop-color="#05070b"/></linearGradient><linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset="0.45" stop-color="#9ff0e4"/><stop offset="1" stop-color="#c4b5fd"/></linearGradient></defs><rect x="2" y="2" width="116" height="116" rx="28" fill="url(#bg)"/><g fill="none" stroke="url(#pearl)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 82V40l12 24 12-24v42"/><path d="M60 38c-10 0-10 20 0 22s10 22 0 22-10-20 0-22 10-22 0-22z"/><path d="M104 48a17 17 0 1 0 0 24"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="M8C logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2542"/><stop offset="1" stop-color="#070a14"/></linearGradient>
+    <linearGradient id="pearl" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#a5f3e8"/><stop offset="1" stop-color="#c4b5fd"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="116" height="116" rx="30" fill="url(#bg)"/>
+  <rect x="2.5" y="2.5" width="115" height="115" rx="29.5" fill="none" stroke="#2dd4bf" stroke-opacity="0.35"/>
+  <path d="M60 24C36 24 36 58 60 60s24 36 0 36-24-34 0-36 24-36 0-36z" fill="none" stroke="url(#pearl)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="74" cy="38" r="6" fill="#d9fffa"/>
+  <circle cx="74" cy="38" r="12" fill="#2dd4bf" opacity="0.35"/>
+</svg>
