@@ -197,7 +197,7 @@ then resumes from durable state.
 1. Start PostgreSQL, run `alembic upgrade head`, start the API and the frontend (see below).
 2. Register, then open **Agent Workspace**.
 3. Choose *Draft and send an email*, describe the request, press **Plan with agent** (needs
-   `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`; without them you get an honest 503).
+   `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openrouter` + `OPENROUTER_API_KEY` + an OpenRouter `LLM_MODEL`; without them you get an honest 503).
 4. Review the plan; press **Run workflow**. The workflow pauses at the send step.
 5. Open **Approval Center**, read the exact payload, approve, then resume. The email is reported
    as sent only if the SMTP provider confirms; otherwise the step shows `provider_not_configured`.

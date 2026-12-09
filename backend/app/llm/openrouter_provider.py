@@ -1,0 +1,120 @@
+"""Models via OpenRouter's OpenAI-compatible chat completions API, with JSON-schema output.
+
+The reply is always validated against the Pydantic model; nothing the model returns is trusted
+beyond that, and parse failures are retryable errors rather than silent fallbacks.
+"""
+
+import json
+import logging
+
+import httpx
+import pydantic
+
+from app.llm.base import LLMError, LLMResult, LLMUsage, T
+
+logger = logging.getLogger(__name__)
+
+BASE_URL = "https://openrouter.ai/api/v1"
+
+
+def _strip_fences(text: str) -> str:
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text.rsplit("```", 1)[0]
+    return text.strip()
+
+
+class OpenRouterLLM:
+    name = "openrouter"
+
+    def __init__(
+        self,
+        model: str,
+        *,
+        api_key: str,
+        timeout: float = 120.0,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self.model = model
+        self._client = client or httpx.Client(
+            base_url=BASE_URL,
+            timeout=timeout,
+            headers={"Authorization": f"Bearer {api_key}", "X-Title": "Agentic Automation"},
+        )
+
+    def parse(
+        self, *, system: str, user: str, output_model: type[T], max_tokens: int
+    ) -> LLMResult[T]:
+        schema = output_model.model_json_schema()
+        body = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": system
+                    + "\n\nRespond with a single JSON object matching this JSON schema and "
+                    + "nothing else:\n"
+                    + json.dumps(schema),
+                },
+                {"role": "user", "content": user},
+            ],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": output_model.__name__, "schema": schema},
+            },
+        }
+        try:
+            response = self._client.post("/chat/completions", json=body)
+        except httpx.TimeoutException as exc:
+            raise LLMError("The model timed out.", code="llm_timeout", retryable=True) from exc
+        except httpx.HTTPError as exc:
+            raise LLMError(
+                "Could not reach the model.", code="llm_unreachable", retryable=True
+            ) from exc
+
+        status = response.status_code
+        if status in (401, 403):
+            raise LLMError("The model provider rejected the credentials.", code="llm_auth")
+        if status == 429:
+            raise LLMError("The model is rate limited.", code="llm_rate_limited", retryable=True)
+        if status >= 400:
+            logger.warning("OpenRouter error %s: %s", status, response.text[:300])
+            raise LLMError(
+                f"The model provider returned an error ({status}).",
+                code="llm_provider_error",
+                retryable=status >= 500,
+            )
+        try:
+            data = response.json()
+            choice = data["choices"][0]
+            content = choice["message"]["content"] or ""
+        except (ValueError, KeyError, IndexError, TypeError) as exc:
+            raise LLMError(
+                "The model returned an unreadable response.",
+                code="llm_invalid_output",
+                retryable=True,
+            ) from exc
+        if choice.get("finish_reason") == "length":
+            raise LLMError("The model's answer was cut off.", code="llm_truncated", retryable=True)
+        try:
+            parsed = output_model.model_validate_json(_strip_fences(content))
+        except pydantic.ValidationError as exc:
+            raise LLMError(
+                "The model's answer did not match the required format.",
+                code="llm_invalid_output",
+                retryable=True,
+            ) from exc
+
+        usage = data.get("usage") or {}
+        return LLMResult(
+            parsed=parsed,
+            usage=LLMUsage(
+                provider=self.name,
+                model=data.get("model") or self.model,
+                input_tokens=usage.get("prompt_tokens", 0) or 0,
+                output_tokens=usage.get("completion_tokens", 0) or 0,
+                request_id=data.get("id"),
+            ),
+        )

@@ -17,6 +17,10 @@ TEST_DATABASE_URL = os.environ.get(
 os.environ["ENVIRONMENT"] = "test"
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["REDIS_URL"] = ""
+# Tests must never call a real model or provider, whatever backend/.env contains.
+os.environ["LLM_PROVIDER"] = "none"
+os.environ["SEARCH_PROVIDER"] = "none"
+os.environ["EMAIL_PROVIDER"] = "none"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
