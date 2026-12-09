@@ -208,7 +208,7 @@ per-client rate limits are per person, not shared by everyone behind the proxy.
 
 M8C opens with a 3D animated intro on every page load and hard refresh: a pearl, colour-shifting **M**,
 figure-eight **8** and open **C** draw themselves in as single strokes, a teal light travels around the 8,
-and the wordmark fades in before the app appears. Click or press any key to skip. It loads in its own lazy
+and the wordmark fades in before the app appears. It can be skipped with a click or any key press. It loads in its own lazy
 chunk (`frontend/src/components/Logo3D.tsx`), and falls back to a short 2D logo animation when WebGL is
 unavailable, and is a calm fade (no movement) for people who turned on Reduce motion. The account menu has **Replay intro**.
 

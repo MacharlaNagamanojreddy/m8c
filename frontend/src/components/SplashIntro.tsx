@@ -127,7 +127,7 @@ export default function SplashIntro() {
   );
 }
 
-/** The 3D M8C mark with its wordmark, rule and skip hint. */
+/** The 3D M8C mark with its wordmark and rule. */
 function Mark3D() {
   return (
     <>
@@ -160,14 +160,6 @@ function Mark3D() {
           transition={{ duration: 1.6, delay: 3.6, ease: [0.2, 0.8, 0.2, 1] }}
         />
       </div>
-      <motion.p
-        className="pointer-events-none absolute inset-x-0 bottom-6 text-center text-[11px] uppercase tracking-[0.24em] text-white/40"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.5, delay: 4.6 }}
-      >
-        Click or press any key to skip
-      </motion.p>
     </>
   );
 }
