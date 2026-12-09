@@ -23,7 +23,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
         <div className="relative z-10 flex items-center gap-3">
           <span className="relative grid size-10 place-items-center">
             <span aria-hidden className="absolute inset-0 rounded-xl bg-brand-500/60 blur-lg" />
-            <img src="/favicon.svg" alt="" className="relative size-10" />
+            <img src="/logo.svg" alt="" className="relative size-10" />
           </span>
           <span className="text-lg font-semibold tracking-tight">M8C</span>
         </div>
@@ -61,7 +61,7 @@ export default function AuthLayout({ title, subtitle, children }: { title: strin
           className="glass-strong glow-border w-full max-w-md rounded-3xl p-8 sm:p-9"
         >
           <div className="mb-7 flex items-center gap-2.5 lg:hidden">
-            <img src="/favicon.svg" alt="" className="size-9" />
+            <img src="/logo.svg" alt="" className="size-9" />
             <span className="font-semibold">M8C</span>
           </div>
           <h1 className="text-gradient text-3xl font-semibold tracking-tight">{title}</h1>

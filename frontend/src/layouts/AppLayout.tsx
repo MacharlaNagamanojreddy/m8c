@@ -14,7 +14,7 @@ function Brand() {
     <div className="flex items-center gap-3 px-2">
       <span className="relative grid size-10 place-items-center">
         <span aria-hidden className="absolute inset-0 rounded-xl bg-brand-500/50 blur-lg" />
-        <img src="/favicon.svg" alt="" className="relative size-10 drop-shadow-[0_6px_14px_rgb(79_124_255/0.7)]" />
+        <img src="/logo.svg" alt="" className="relative size-10 drop-shadow-[0_6px_14px_rgb(79_124_255/0.7)]" />
       </span>
       <div className="leading-tight">
         <p className="text-sm font-semibold tracking-tight">M8C</p>
