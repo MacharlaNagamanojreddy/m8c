@@ -1,18 +1,279 @@
-# Agentic AI Business Automation Platform
+# m8c
 
-**Python · FastAPI · LangGraph · React · TypeScript · PostgreSQL**
+**An AI agent platform for everyday business work, with a human in charge of every sensitive step.**
 
-An AI platform that accepts business requests in natural language, plans the work,
-calls permitted tools, and **pauses for human approval** before any sensitive action,
-then resumes from durable state.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
+[![CI](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml/badge.svg)](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml)
 
-> Status: **All 11 milestones built and verified end to end.** The full stack runs in Docker
-> (`docker compose up --build`, app on http://localhost:8080) and every workflow type was driven
-> through the real UI: research (real Tavily search, report with sources), email (real Gmail SMTP
-> send after a human approval), meeting prep and task management (real records created after
-> approval). Rejecting an approval runs nothing. The automated suite (255+ backend tests, 31
-> frontend tests, 55 live API and security checks) uses deterministic fakes and a scripted live run
-> that never sends real email.
+Type a request in plain language. m8c plans the work, runs it step by step with a small set of
+guarded tools, **stops and asks you before anything sensitive happens** (sending an email,
+creating a record), then continues from saved state once you decide.
+
+![Agent Workspace](docs/screenshots/agent-workspace.jpg)
+
+## What it does
+
+| Use case | What happens |
+|---|---|
+| **Research a topic** | Real web search (Tavily), analysis, and a report with source links |
+| **Draft and send an email** | Drafts, reviews, then waits for your approval before sending over SMTP |
+| **Prepare a meeting** | Builds an agenda, reads your open tasks, creates follow-up tasks after approval |
+| **Manage tasks** | Creates and updates tasks from a sentence, after approval |
+
+## Why you can trust it
+
+- **A person approves, never the model.** Sensitive tools pause the workflow. The approval is bound
+  to the exact arguments (digest check), runs once, and a rejection runs nothing.
+- **The model only proposes.** Code validates every plan and every tool argument. The model cannot
+  pick tools that are not allowed or skip an approval.
+- **Honest results.** If no provider is configured, a step says so. An email is never reported as
+  sent without the provider's confirmation.
+- **Private by default.** Every record is owned by its user, other users get 404, and web content is
+  treated as untrusted data, not instructions.
+- **Durable.** Workflow state is checkpointed in PostgreSQL and can be recovered.
+
+## Quick start (Docker)
+
+```bash
+git clone https://github.com/MacharlaNagamanojreddy/m8c.git && cd m8c
+cp .env.example .env && cp backend/.env.example backend/.env
+# edit backend/.env: set JWT_SECRET_KEY, and optionally the LLM, search and email settings
+docker compose up --build
+```
+
+Open http://localhost:8080, register, and pick a template in **Agent Workspace**.
+No paid key is needed: see [Free LLM setup](#free-llm-setup). Without a model configured, planning
+reports "not configured" instead of guessing.
+
+## Tests and status
+
+All 11 milestones are built and were verified end to end through the real UI in Docker: research
+(real Tavily search), email (real Gmail SMTP send after approval), meeting prep and task management.
+Rejecting an approval runs nothing. The suite has 255+ backend tests, 31 frontend tests and 55 live
+API and security checks, and CI (ruff, pytest, tsc, vitest, build) runs on every push.
+
+## Demo walkthrough
+
+1. Start PostgreSQL, run `alembic upgrade head`, start the API and the frontend (see below).
+2. Register, then open **Agent Workspace**.
+3. Choose *Draft and send an email*, describe the request, press **Plan with agent** (needs
+   `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openrouter` + `OPENROUTER_API_KEY` + an OpenRouter `LLM_MODEL`; without them you get an honest 503).
+4. Review the plan; press **Run workflow**. The workflow pauses at the send step.
+5. Open **Approval Center**, read the exact payload, approve, then resume. The email is reported
+   as sent only if the SMTP provider confirms; otherwise the step shows `provider_not_configured`.
+6. Check **Execution History** and the workflow timeline for the audit trail.
+
+## Screenshots
+
+**Dashboard**
+
+![dashboard](docs/screenshots/dashboard.jpg)
+
+**Agent Workspace**
+
+![agent-workspace](docs/screenshots/agent-workspace.jpg)
+
+**Workflows**
+
+![workflows](docs/screenshots/workflows.jpg)
+
+**Approval Center**
+
+![approval-center](docs/screenshots/approval-center.jpg)
+
+**Tasks**
+
+![tasks](docs/screenshots/tasks.jpg)
+
+**Execution History**
+
+![execution-history](docs/screenshots/execution-history.jpg)
+
+**Tools**
+
+![tools](docs/screenshots/tools.jpg)
+
+**Settings**
+
+![settings](docs/screenshots/settings.jpg)
+
+## Architecture
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, agent responsibilities,
+safety boundaries and design decisions.
+
+```
+m8c/
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/        # versioned routers
+│   │   ├── core/          # settings, logging, errors, middleware
+│   │   ├── db/            # engine, sessions, declarative base
+│   │   ├── models/        # ORM models (M2)
+│   │   ├── schemas/       # Pydantic API schemas
+│   │   ├── services/      # business logic
+│   │   ├── agents/        # planner, research, execution, reviewer (M5)
+│   │   ├── graph/         # LangGraph workflow + checkpointer (M6)
+│   │   ├── tools/         # tool registry (M4)
+│   │   ├── approvals/     # human-in-the-loop (M7)
+│   │   ├── workflows/     # business workflows (M8)
+│   │   └── main.py
+│   ├── alembic/
+│   ├── tests/
+│   ├── requirements.txt / requirements-dev.txt
+│   └── .env.example
+├── frontend/
+│   └── src/{components,pages,layouts,services,hooks,types}
+├── docs/
+├── docker-compose.yml
+└── README.md
+```
+
+## Tech stack and versions
+
+Resolved together and verified on 2026-12-09.
+
+| Layer | Packages |
+|---|---|
+| Runtime | Python 3.13, Node 24 (Docker) / Node 23 (dev machine) |
+| API | FastAPI 0.166, Uvicorn 0.56, Pydantic 2.14, pydantic-settings 2.16 |
+| Data | SQLAlchemy 2.1, psycopg 3.3, Alembic 1.20, PostgreSQL 18, Redis 8 (redis-py 8.2) |
+| Auth | PyJWT 2.15, bcrypt 5.1 |
+| Integrations | httpx 0.29 (search), stdlib smtplib (email), anthropic 2.18 (LLM) |
+| Agents | LangGraph 1.3, langgraph-checkpoint-postgres 3.2, langchain-core 1.9 |
+| Frontend | React 19.3, React Router 8.5, Vite 8.4, TypeScript 7.0, Tailwind CSS 4.3, Axios 1.22, three 0.187 + react-three-fiber 9.8 + drei 10.7, motion 15 |
+| Testing | pytest 9.2, httpx 0.29, Ruff 0.17, Vitest 5.1, Testing Library 16 |
+
+Exact pins: `backend/requirements*.txt`, `frontend/package-lock.json`.
+
+## Running locally
+
+Prerequisites: Python 3.12+, Node 22+, PostgreSQL 16+ (Redis optional for now).
+
+### 1. Database
+
+`CREATEDB` lets the test suite create its own `agentic_automation_test` database.
+
+```bash
+psql -d postgres -c "CREATE ROLE abp_user LOGIN CREATEDB PASSWORD 'abp_password';"
+```
+
+```bash
+createdb -O abp_user agentic_automation
+```
+
+### 2. Backend
+
+```bash
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env    # then set JWT_SECRET_KEY
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+Open http://localhost:8000/docs for the interactive API docs.
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. Vite proxies `/api` to `http://localhost:8000`
+(override with `VITE_PROXY_TARGET`).
+
+### Docker (full stack)
+
+```bash
+cp .env.example .env && cp backend/.env.example backend/.env
+docker compose up --build
+```
+
+App: http://localhost:8080 · API docs: http://localhost:8000/docs (published on 127.0.0.1 only).
+nginx forwards the real client address and the backend trusts it only from the compose network, so
+per-client rate limits are per person, not shared by everyone behind the proxy.
+
+## Free LLM setup
+
+No paid key is needed. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
+and a free model that supports JSON-schema output, for example
+`LLM_MODEL=meta/muse-ember-1.1:free` (fast and reliable in testing). `openrouter/free` picks a
+random model and is often slow or returns invalid JSON. Free models can be rate limited; the app
+reports that honestly ("The model is rate limited") instead of guessing. Every reply is requested
+with a strict JSON schema at temperature 0 and validated again in code.
+
+Optional real integrations: `SEARCH_PROVIDER=tavily` + `TAVILY_API_KEY`, and
+`EMAIL_PROVIDER=smtp` with `SMTP_*` settings (a Gmail app password works). Secrets live only in
+`backend/.env`, which is gitignored. Manual-review steps (`request_human_approval`) also pause the
+workflow: approving continues it, rejecting stops it, and the model never counts as an approver.
+
+## Tests and checks
+
+Backend tests need PostgreSQL. They use `TEST_DATABASE_URL` (default
+`postgresql+psycopg://abp_user:abp_password@localhost:5432/agentic_automation_test`),
+migrate it with Alembic, and run each test in a rolled-back transaction. The fixture
+refuses any database whose name does not end in `_test`.
+
+```bash
+cd backend && ruff check . && ruff format --check . && pytest
+```
+
+```bash
+cd frontend && npm run build && npm test
+```
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/v1/health` | Liveness: service, version, environment |
+| GET | `/api/v1/health/ready` | Readiness: per-dependency status; 503 if a required one fails |
+| POST | `/api/v1/auth/register` | Create account → 201 with token and user; 409 duplicate; 422 weak password |
+| POST | `/api/v1/auth/login` | Email + password → token and user; 401 on any failure; 429 when rate limited |
+| GET | `/api/v1/auth/me` | Current user; 401 without a valid bearer token |
+| POST | `/api/v1/tasks` | Create a task → 201 |
+| GET | `/api/v1/tasks` | List: `status`, `priority` (repeatable), `q`, `due_before`, `due_after`, `workflow_id`, `sort`, `limit`, `offset` |
+| GET | `/api/v1/tasks/{id}` | One task; 404 if missing or not yours |
+| PATCH | `/api/v1/tasks/{id}` | Partial update; `null` clears `description`/`due_at` |
+| DELETE | `/api/v1/tasks/{id}` | Delete → 204 |
+| POST | `/api/v1/workflows` | Create from `request` (+ optional `title`, `workflow_type`) → 201, status `draft` |
+| GET | `/api/v1/workflows` | List summaries: `status`, `workflow_type` (repeatable), `q`, `limit`, `offset` |
+| GET | `/api/v1/workflows/{id}` | Detail with request, plan, result and ordered steps |
+| GET | `/api/v1/workflows/{id}/events` | Timeline, oldest first; `after_id` returns only newer events |
+| POST | `/api/v1/workflows/{id}/cancel` | Cancel; 409 `invalid_state` if already finished |
+| POST | `/api/v1/workflows/{id}/plan` | Planner agent proposes a plan (stored as steps; nothing runs). 409 not a draft, 503 no model, 502 no valid plan |
+| POST | `/api/v1/workflows/{id}/execute` | Run the plan through LangGraph; pauses at approval-gated steps. 409 unless a planned draft |
+| POST | `/api/v1/workflows/{id}/recover` | Resume a `running` workflow from its PostgreSQL checkpoint |
+| GET | `/api/v1/approvals` | Your pending approvals |
+| POST | `/api/v1/approvals/{id}/decision` | `approve` or `reject` (never made by the model) |
+| POST | `/api/v1/approvals/{id}/resume` | Execute the approved action once and continue the workflow |
+| GET | `/api/v1/workflow-templates` | Starter templates for the four use cases |
+| GET | `/api/v1/tools` | Tool catalogue: schema, approval rule, permission, workflow types, availability. There is deliberately no endpoint that runs a tool |
+
+List endpoints return `{"items": [...], "total", "limit", "offset"}`.
+
+Authenticated requests send `Authorization: Bearer <access_token>`. In `/docs`, use the
+**Authorize** button with a token from login.
+
+Errors always use:
+
+```json
+{ "error": { "code": "not_found", "message": "Not Found", "request_id": "…" } }
+```
+
+## Build log
+
+<details>
+<summary>Milestone checklist and what each milestone delivers (click to expand)</summary>
 
 ## Completion checklist
 
@@ -195,215 +456,6 @@ then resumes from durable state.
   end to end (db, redis, backend, nginx frontend) and CI (ruff, pytest, tsc, vitest, build) passes
   on GitHub Actions.
 
-## Demo walkthrough
 
-1. Start PostgreSQL, run `alembic upgrade head`, start the API and the frontend (see below).
-2. Register, then open **Agent Workspace**.
-3. Choose *Draft and send an email*, describe the request, press **Plan with agent** (needs
-   `LLM_PROVIDER=anthropic` + `ANTHROPIC_API_KEY`, or `LLM_PROVIDER=openrouter` + `OPENROUTER_API_KEY` + an OpenRouter `LLM_MODEL`; without them you get an honest 503).
-4. Review the plan; press **Run workflow**. The workflow pauses at the send step.
-5. Open **Approval Center**, read the exact payload, approve, then resume. The email is reported
-   as sent only if the SMTP provider confirms; otherwise the step shows `provider_not_configured`.
-6. Check **Execution History** and the workflow timeline for the audit trail.
+</details>
 
-## Screenshots
-
-**Dashboard**
-
-![dashboard](docs/screenshots/dashboard.jpg)
-
-**Agent Workspace**
-
-![agent-workspace](docs/screenshots/agent-workspace.jpg)
-
-**Workflows**
-
-![workflows](docs/screenshots/workflows.jpg)
-
-**Approval Center**
-
-![approval-center](docs/screenshots/approval-center.jpg)
-
-**Tasks**
-
-![tasks](docs/screenshots/tasks.jpg)
-
-**Execution History**
-
-![execution-history](docs/screenshots/execution-history.jpg)
-
-**Tools**
-
-![tools](docs/screenshots/tools.jpg)
-
-**Settings**
-
-![settings](docs/screenshots/settings.jpg)
-
-## Architecture
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, agent responsibilities,
-safety boundaries and design decisions.
-
-```
-agentic-business-automation/
-├── backend/
-│   ├── app/
-│   │   ├── api/v1/        # versioned routers
-│   │   ├── core/          # settings, logging, errors, middleware
-│   │   ├── db/            # engine, sessions, declarative base
-│   │   ├── models/        # ORM models (M2)
-│   │   ├── schemas/       # Pydantic API schemas
-│   │   ├── services/      # business logic
-│   │   ├── agents/        # planner, research, execution, reviewer (M5)
-│   │   ├── graph/         # LangGraph workflow + checkpointer (M6)
-│   │   ├── tools/         # tool registry (M4)
-│   │   ├── approvals/     # human-in-the-loop (M7)
-│   │   ├── workflows/     # business workflows (M8)
-│   │   └── main.py
-│   ├── alembic/
-│   ├── tests/
-│   ├── requirements.txt / requirements-dev.txt
-│   └── .env.example
-├── frontend/
-│   └── src/{components,pages,layouts,services,hooks,types}
-├── docs/
-├── docker-compose.yml
-└── README.md
-```
-
-## Tech stack and versions
-
-Resolved together and verified on 2026-12-09.
-
-| Layer | Packages |
-|---|---|
-| Runtime | Python 3.13, Node 24 (Docker) / Node 23 (dev machine) |
-| API | FastAPI 0.166, Uvicorn 0.56, Pydantic 2.14, pydantic-settings 2.16 |
-| Data | SQLAlchemy 2.1, psycopg 3.3, Alembic 1.20, PostgreSQL 18, Redis 8 (redis-py 8.2) |
-| Auth | PyJWT 2.15, bcrypt 5.1 |
-| Integrations | httpx 0.29 (search), stdlib smtplib (email), anthropic 2.18 (LLM) |
-| Agents | LangGraph 1.3, langgraph-checkpoint-postgres 3.2, langchain-core 1.9 |
-| Frontend | React 19.3, React Router 8.5, Vite 8.4, TypeScript 7.0, Tailwind CSS 4.3, Axios 1.22, three 0.187 + react-three-fiber 9.8 + drei 10.7, motion 15 |
-| Testing | pytest 9.2, httpx 0.29, Ruff 0.17, Vitest 5.1, Testing Library 16 |
-
-Exact pins: `backend/requirements*.txt`, `frontend/package-lock.json`.
-
-## Running locally
-
-Prerequisites: Python 3.12+, Node 22+, PostgreSQL 16+ (Redis optional for now).
-
-### 1. Database
-
-`CREATEDB` lets the test suite create its own `agentic_automation_test` database.
-
-```bash
-psql -d postgres -c "CREATE ROLE abp_user LOGIN CREATEDB PASSWORD 'abp_password';"
-```
-
-```bash
-createdb -O abp_user agentic_automation
-```
-
-### 2. Backend
-
-```bash
-cd backend
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env    # then set JWT_SECRET_KEY
-alembic upgrade head
-uvicorn app.main:app --reload --port 8000
-```
-
-Open http://localhost:8000/docs for the interactive API docs.
-
-### 3. Frontend
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open http://localhost:5173. Vite proxies `/api` to `http://localhost:8000`
-(override with `VITE_PROXY_TARGET`).
-
-### Docker (full stack)
-
-```bash
-cp .env.example .env && cp backend/.env.example backend/.env
-docker compose up --build
-```
-
-App: http://localhost:8080 · API docs: http://localhost:8000/docs (published on 127.0.0.1 only).
-nginx forwards the real client address and the backend trusts it only from the compose network, so
-per-client rate limits are per person, not shared by everyone behind the proxy.
-
-## Free LLM setup
-
-No paid key is needed. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
-and a free model that supports JSON-schema output, for example
-`LLM_MODEL=meta/muse-ember-1.1:free` (fast and reliable in testing). `openrouter/free` picks a
-random model and is often slow or returns invalid JSON. Free models can be rate limited; the app
-reports that honestly ("The model is rate limited") instead of guessing. Every reply is requested
-with a strict JSON schema at temperature 0 and validated again in code.
-
-Optional real integrations: `SEARCH_PROVIDER=tavily` + `TAVILY_API_KEY`, and
-`EMAIL_PROVIDER=smtp` with `SMTP_*` settings (a Gmail app password works). Secrets live only in
-`backend/.env`, which is gitignored. Manual-review steps (`request_human_approval`) also pause the
-workflow: approving continues it, rejecting stops it, and the model never counts as an approver.
-
-## Tests and checks
-
-Backend tests need PostgreSQL. They use `TEST_DATABASE_URL` (default
-`postgresql+psycopg://abp_user:abp_password@localhost:5432/agentic_automation_test`),
-migrate it with Alembic, and run each test in a rolled-back transaction. The fixture
-refuses any database whose name does not end in `_test`.
-
-```bash
-cd backend && ruff check . && ruff format --check . && pytest
-```
-
-```bash
-cd frontend && npm run build && npm test
-```
-
-## API
-
-| Method | Path | Description |
-|---|---|---|
-| GET | `/api/v1/health` | Liveness: service, version, environment |
-| GET | `/api/v1/health/ready` | Readiness: per-dependency status; 503 if a required one fails |
-| POST | `/api/v1/auth/register` | Create account → 201 with token and user; 409 duplicate; 422 weak password |
-| POST | `/api/v1/auth/login` | Email + password → token and user; 401 on any failure; 429 when rate limited |
-| GET | `/api/v1/auth/me` | Current user; 401 without a valid bearer token |
-| POST | `/api/v1/tasks` | Create a task → 201 |
-| GET | `/api/v1/tasks` | List: `status`, `priority` (repeatable), `q`, `due_before`, `due_after`, `workflow_id`, `sort`, `limit`, `offset` |
-| GET | `/api/v1/tasks/{id}` | One task; 404 if missing or not yours |
-| PATCH | `/api/v1/tasks/{id}` | Partial update; `null` clears `description`/`due_at` |
-| DELETE | `/api/v1/tasks/{id}` | Delete → 204 |
-| POST | `/api/v1/workflows` | Create from `request` (+ optional `title`, `workflow_type`) → 201, status `draft` |
-| GET | `/api/v1/workflows` | List summaries: `status`, `workflow_type` (repeatable), `q`, `limit`, `offset` |
-| GET | `/api/v1/workflows/{id}` | Detail with request, plan, result and ordered steps |
-| GET | `/api/v1/workflows/{id}/events` | Timeline, oldest first; `after_id` returns only newer events |
-| POST | `/api/v1/workflows/{id}/cancel` | Cancel; 409 `invalid_state` if already finished |
-| POST | `/api/v1/workflows/{id}/plan` | Planner agent proposes a plan (stored as steps; nothing runs). 409 not a draft, 503 no model, 502 no valid plan |
-| POST | `/api/v1/workflows/{id}/execute` | Run the plan through LangGraph; pauses at approval-gated steps. 409 unless a planned draft |
-| POST | `/api/v1/workflows/{id}/recover` | Resume a `running` workflow from its PostgreSQL checkpoint |
-| GET | `/api/v1/approvals` | Your pending approvals |
-| POST | `/api/v1/approvals/{id}/decision` | `approve` or `reject` (never made by the model) |
-| POST | `/api/v1/approvals/{id}/resume` | Execute the approved action once and continue the workflow |
-| GET | `/api/v1/workflow-templates` | Starter templates for the four use cases |
-| GET | `/api/v1/tools` | Tool catalogue: schema, approval rule, permission, workflow types, availability. There is deliberately no endpoint that runs a tool |
-
-List endpoints return `{"items": [...], "total", "limit", "offset"}`.
-
-Authenticated requests send `Authorization: Bearer <access_token>`. In `/docs`, use the
-**Authorize** button with a token from login.
-
-Errors always use:
-
-```json
-{ "error": { "code": "not_found", "message": "Not Found", "request_id": "…" } }
-```
