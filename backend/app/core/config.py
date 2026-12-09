@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     llm_model: str = "claude-opus-5-5"
     llm_timeout_seconds: float = Field(default=120.0, ge=5, le=600)
+    # Extra OpenRouter models tried in order when the main one is rate limited or fails.
+    llm_fallback_models: Annotated[list[str], NoDecode] = []
+    llm_total_budget_seconds: float = Field(default=90.0, ge=10, le=600)
     llm_max_output_tokens: int = Field(default=16000, ge=1000, le=64000)
 
     # Tools. Each external integration is off until configured; an unconfigured tool reports
@@ -69,6 +72,13 @@ class Settings(BaseSettings):
         """Accept a comma-separated string from the environment."""
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("llm_fallback_models", mode="before")
+    @classmethod
+    def _split_fallbacks(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [name.strip() for name in value.split(",") if name.strip()]
         return value
 
     @field_validator("disabled_tools", mode="before")

@@ -216,8 +216,10 @@ reduced motion. To use your own logo, replace `frontend/public/logo.svg` (or poi
 No paid key is needed. In `backend/.env` set `LLM_PROVIDER=openrouter`, your `OPENROUTER_API_KEY`
 and a free model that supports JSON-schema output, for example
 `LLM_MODEL=meta/muse-ember-1.1:free` (fast and reliable in testing). `openrouter/free` picks a
-random model and is often slow or returns invalid JSON. Free models can be rate limited; the app
-reports that honestly ("The model is rate limited") instead of guessing. Every reply is requested
+random model and is often slow or returns invalid JSON. OpenRouter caps most free models at 50 requests a day, so set
+`LLM_FALLBACK_MODELS` (comma separated) to try backup models in order when the main one is rate
+limited, slow or returns unusable output. Bad credentials and safety refusals never fall through,
+and if every model fails the app says so ("The model is rate limited. Tried 3 model(s).") instead of guessing. Every reply is requested
 with a strict JSON schema at temperature 0 and validated again in code.
 
 Optional real integrations: `SEARCH_PROVIDER=tavily` + `TAVILY_API_KEY`, and

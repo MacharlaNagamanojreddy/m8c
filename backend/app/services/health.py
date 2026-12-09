@@ -58,7 +58,12 @@ def check_llm() -> ComponentHealth:
     settings = get_settings()
     if settings.llm_provider == "none":
         return ComponentHealth(status="not_configured", required=False)
-    return ComponentHealth(status="ok", required=False, detail=f"{settings.llm_model} (not probed)")
+    fallbacks = (
+        f" +{len(settings.llm_fallback_models)} fallback" if settings.llm_fallback_models else ""
+    )
+    return ComponentHealth(
+        status="ok", required=False, detail=f"{settings.llm_model}{fallbacks} (not probed)"
+    )
 
 
 @dataclass
