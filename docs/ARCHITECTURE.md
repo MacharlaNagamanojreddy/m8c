@@ -110,3 +110,28 @@ flowchart LR
 - **Long model calls hold no database transaction.** Planning marks the workflow `planning`,
   commits, calls the model, then writes the result in a new transaction; a stale `planning` state
   (crashed server) expires after five minutes.
+
+
+## Approval pause and resume
+
+```mermaid
+sequenceDiagram
+    participant U as User (React)
+    participant A as FastAPI
+    participant G as LangGraph + PostgreSQL checkpoint
+    participant T as Tool executor
+    participant P as Provider (SMTP / search)
+    U->>A: POST /workflows/{id}/execute
+    A->>G: run graph
+    G->>T: step: send_email
+    T-->>G: parked, approval request created (nothing sent)
+    G-->>A: stop: awaiting_approval
+    A-->>U: workflow awaiting_approval
+    U->>A: POST /approvals/{id}/decision (approve)
+    U->>A: POST /approvals/{id}/resume
+    A->>T: execute_approved (verify status, decider, argument digest)
+    T->>P: send once
+    P-->>T: provider confirmation
+    T-->>A: sent (only on confirmation)
+    A->>G: continue remaining steps
+```

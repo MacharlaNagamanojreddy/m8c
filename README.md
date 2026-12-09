@@ -203,6 +203,40 @@ then resumes from durable state.
    as sent only if the SMTP provider confirms; otherwise the step shows `provider_not_configured`.
 6. Check **Execution History** and the workflow timeline for the audit trail.
 
+## Screenshots
+
+**Dashboard**
+
+![dashboard](docs/screenshots/dashboard.jpg)
+
+**Agent Workspace**
+
+![agent-workspace](docs/screenshots/agent-workspace.jpg)
+
+**Workflows**
+
+![workflows](docs/screenshots/workflows.jpg)
+
+**Approval Center**
+
+![approval-center](docs/screenshots/approval-center.jpg)
+
+**Tasks**
+
+![tasks](docs/screenshots/tasks.jpg)
+
+**Execution History**
+
+![execution-history](docs/screenshots/execution-history.jpg)
+
+**Tools**
+
+![tools](docs/screenshots/tools.jpg)
+
+**Settings**
+
+![settings](docs/screenshots/settings.jpg)
+
 ## Architecture
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the diagram, agent responsibilities,

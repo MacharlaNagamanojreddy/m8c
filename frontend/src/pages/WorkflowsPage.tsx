@@ -53,7 +53,7 @@ function NewWorkflowCard({ onCreated }: { onCreated: (id: string) => void }) {
 
   return (
     <Card>
-      <CardHeader title="New workflow" description="Describe the business task. It is saved as a draft; planning and execution arrive in later milestones." />
+      <CardHeader title="New workflow" description="Describe the business task. It is saved as a draft you can plan, review and run." />
       <form onSubmit={submit} className="space-y-4 px-5 py-4" noValidate>
         {error && <FormAlert>{error}</FormAlert>}
         <TextAreaField
