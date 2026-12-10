@@ -1,9 +1,10 @@
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, String, true
+from sqlalchemy import Boolean, DateTime, Integer, String, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.config import get_settings
 from app.db.base import Base
 from app.models.base import TimestampMixin, UserRole, UUIDPrimaryKeyMixin, str_enum
 
@@ -24,6 +25,9 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Copied into access tokens; raising it signs out every earlier session.
+    token_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     workflows: Mapped[list["Workflow"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan", passive_deletes=True
@@ -31,6 +35,14 @@ class User(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     tasks: Mapped[list["Task"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan", passive_deletes=True
     )
+
+    @property
+    def email_verified(self) -> bool:
+        return self.email_verified_at is not None
+
+    @property
+    def needs_verification(self) -> bool:
+        return get_settings().require_email_verification and not self.email_verified
 
     def __repr__(self) -> str:
         return f"<User {self.email}>"

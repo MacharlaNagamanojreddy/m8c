@@ -15,6 +15,8 @@ export const TEST_USER: User = {
   is_active: true,
   created_at: "2026-12-09T10:00:00Z",
   last_login_at: null,
+  email_verified: true,
+  needs_verification: false,
 };
 
 /** Render the full app at ``path``; ``signedIn`` stores a token so /me is attempted. */

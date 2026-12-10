@@ -17,7 +17,7 @@ INVALID_CREDENTIALS = "Incorrect email or password."
 
 
 def _token_for(user: User) -> TokenResponse:
-    token, expires_in = create_access_token(user.id)
+    token, expires_in = create_access_token(user.id, {"ver": user.token_version})
     return TokenResponse(
         access_token=token, expires_in=expires_in, user=UserRead.model_validate(user)
     )

@@ -7,6 +7,7 @@ import { cn } from "../components/cn";
 import { PageTransition } from "../components/motion";
 import ThemeToggle from "../components/ThemeToggle";
 import UserMenu from "../components/UserMenu";
+import VerifyEmailBanner from "../components/VerifyEmailBanner";
 import { useAuth } from "../hooks/useAuth";
 import { NAV_ITEMS } from "../navigation";
 
@@ -108,6 +109,7 @@ export default function AppLayout() {
             Read-only account: you can look at everything, but not run workflows, approve actions or change tasks.
           </p>
         )}
+        {user?.needs_verification && <VerifyEmailBanner />}
         <PageTransition key={pathname} className="mx-auto max-w-6xl px-4 py-9 sm:px-6">
           <Outlet />
         </PageTransition>

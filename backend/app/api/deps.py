@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.core.security import TokenError, decode_access_token
+from app.core.security import TokenError, decode_access_claims
 from app.db.session import get_db
 from app.models import User, UserRole
 
@@ -30,13 +30,14 @@ def get_current_user(
     if credentials is None or credentials.scheme.lower() != "bearer":
         raise _unauthorized("Not authenticated.")
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id, version = decode_access_claims(credentials.credentials)
     except TokenError as exc:
         raise _unauthorized("Invalid or expired token.") from exc
 
     user = db.get(User, user_id)
     # A deleted or deactivated account loses access immediately, even with an unexpired token.
-    if user is None or not user.is_active:
+    # A password reset raises token_version, which signs out every earlier session.
+    if user is None or not user.is_active or user.token_version != version:
         raise _unauthorized("Invalid or expired token.")
     return user
 
@@ -48,6 +49,12 @@ def get_writer_user(user: CurrentUser) -> User:
     """Anyone who may change data or run workflows. Viewers are read-only."""
     if user.role == UserRole.VIEWER:
         raise AppError("This account is read-only.", status_code=403, code="read_only_account")
+    if user.needs_verification:
+        raise AppError(
+            "Verify your email address first. Check your inbox for the link.",
+            status_code=403,
+            code="email_not_verified",
+        )
     return user
 
 

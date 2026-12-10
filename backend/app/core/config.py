@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = Field(default=60, ge=5, le=24 * 60)
 
+    # Account email (password reset, address verification). Uses the SMTP settings below.
+    # Links point here; never taken from the request's Host header, which a caller controls.
+    app_base_url: str = "http://localhost:8080"
+    # When true, new accounts are read-only until they click the link sent to their address.
+    require_email_verification: bool = False
+    password_reset_minutes: int = Field(default=30, ge=5, le=24 * 60)
+    email_verify_hours: int = Field(default=24, ge=1, le=7 * 24)
+
     # LLM. Off until configured; the planner reports "not configured" instead of faking a plan.
     llm_provider: Literal["none", "anthropic", "openrouter"] = "none"
     # Optional: when unset, the Anthropic SDK resolves credentials itself (ANTHROPIC_API_KEY or
@@ -121,6 +129,8 @@ class Settings(BaseSettings):
             raise ValueError("TAVILY_API_KEY is required when SEARCH_PROVIDER=tavily.")
         if self.email_provider == "smtp" and not (self.smtp_host and self.email_from):
             raise ValueError("SMTP_HOST and EMAIL_FROM are required when EMAIL_PROVIDER=smtp.")
+        if self.require_email_verification and self.email_provider == "none":
+            raise ValueError("REQUIRE_EMAIL_VERIFICATION=true needs EMAIL_PROVIDER=smtp.")
         return self
 
     @field_validator("jwt_secret_key", mode="before")

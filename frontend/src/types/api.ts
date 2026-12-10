@@ -41,6 +41,9 @@ export interface User {
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
+  email_verified: boolean;
+  /** True when this server requires verification and it has not happened: the account is read-only. */
+  needs_verification: boolean;
 }
 
 export interface TokenResponse {

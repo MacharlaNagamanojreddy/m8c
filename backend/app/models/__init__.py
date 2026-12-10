@@ -5,6 +5,7 @@ from app.models.audit_log import AuditLog
 from app.models.base import (
     AgentRole,
     ApprovalStatus,
+    EmailTokenPurpose,
     StepStatus,
     TaskPriority,
     TaskStatus,
@@ -14,6 +15,7 @@ from app.models.base import (
     WorkflowType,
 )
 from app.models.disabled_tool import DisabledTool
+from app.models.email_token import EmailToken
 from app.models.task import Task
 from app.models.tool_execution import ToolExecution
 from app.models.user import User
@@ -25,6 +27,8 @@ __all__ = [
     "ApprovalStatus",
     "AuditLog",
     "DisabledTool",
+    "EmailToken",
+    "EmailTokenPurpose",
     "StepStatus",
     "Task",
     "TaskPriority",

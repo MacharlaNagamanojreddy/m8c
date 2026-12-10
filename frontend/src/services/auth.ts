@@ -7,9 +7,15 @@ export interface RegisterInput {
   password: string;
 }
 
-export async function login(email: string, password: string): Promise<TokenResponse> {
+export async function login(
+  email: string,
+  password: string,
+): Promise<TokenResponse> {
   try {
-    const { data } = await api.post<TokenResponse>("/auth/login", { email, password });
+    const { data } = await api.post<TokenResponse>("/auth/login", {
+      email,
+      password,
+    });
     return data;
   } catch (error) {
     throw toApiError(error);
@@ -33,3 +39,20 @@ export async function fetchMe(): Promise<User> {
     throw toApiError(error);
   }
 }
+
+async function post<T = void>(url: string, body?: object): Promise<T> {
+  try {
+    return (await api.post<T>(url, body)).data;
+  } catch (error) {
+    throw toApiError(error);
+  }
+}
+
+export const forgotPassword = (email: string) =>
+  post<{ message: string }>("/auth/forgot-password", { email });
+export const resetPassword = (token: string, password: string) =>
+  post("/auth/reset-password", { token, password });
+export const verifyEmail = (token: string) =>
+  post("/auth/verify-email", { token });
+export const resendVerification = () =>
+  post<{ message: string }>("/auth/resend-verification");

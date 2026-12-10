@@ -56,5 +56,8 @@ def client_key(request: Request, *parts: str) -> str:
 
 login_limiter = RateLimiter(limit=10, window_seconds=300)
 register_limiter = RateLimiter(limit=5, window_seconds=3600)
+forgot_limiter = RateLimiter(limit=5, window_seconds=900)  # per client
+mailbox_limiter = RateLimiter(limit=3, window_seconds=3600)  # per address: no mail bombing
+link_limiter = RateLimiter(limit=20, window_seconds=900)  # reset and verify attempts
 plan_limiter = RateLimiter(limit=20, window_seconds=3600)  # each plan is a paid model call
 execute_limiter = RateLimiter(limit=60, window_seconds=3600)  # runs call models and tools

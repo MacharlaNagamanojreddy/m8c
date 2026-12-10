@@ -21,6 +21,8 @@ os.environ["REDIS_URL"] = ""
 os.environ["LLM_PROVIDER"] = "none"
 os.environ["SEARCH_PROVIDER"] = "none"
 os.environ["EMAIL_PROVIDER"] = "none"
+os.environ["REQUIRE_EMAIL_VERIFICATION"] = "false"
+os.environ["APP_BASE_URL"] = "http://testapp"
 
 import pytest  # noqa: E402
 from alembic.config import Config  # noqa: E402
@@ -33,7 +35,10 @@ from alembic import command  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.core.rate_limit import (  # noqa: E402
     execute_limiter,
+    forgot_limiter,
+    link_limiter,
     login_limiter,
+    mailbox_limiter,
     plan_limiter,
     register_limiter,
 )
@@ -92,6 +97,9 @@ def _reset_rate_limits():
     register_limiter.reset()
     plan_limiter.reset()
     execute_limiter.reset()
+    forgot_limiter.reset()
+    mailbox_limiter.reset()
+    link_limiter.reset()
     yield
 
 

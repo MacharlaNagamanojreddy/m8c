@@ -111,3 +111,8 @@ class ApprovalStatus(enum.StrEnum):
     REJECTED = "rejected"
     EXPIRED = "expired"
     CANCELLED = "cancelled"
+
+
+class EmailTokenPurpose(enum.StrEnum):
+    VERIFY = "verify"
+    RESET = "reset"

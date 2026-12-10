@@ -217,6 +217,18 @@ unavailable, and is a calm fade (no movement) for people who turned on Reduce mo
 The app icon (the ribbon "8" tile) is `frontend/public/app-logo.png`; the browser tab icon and the iOS
 home-screen icon (`favicon.png`, `apple-touch-icon.png`) are resized from it. Replace those files to rebrand.
 
+## Password reset and email verification
+
+Both use the SMTP settings in `backend/.env`.
+
+- **Forgot password** is on the sign-in page. The link works once and expires after 30 minutes, and
+  choosing a new password signs out every earlier session. The answer is the same whether or not the
+  address has an account.
+- **Email verification** is off by default. With `REQUIRE_EMAIL_VERIFICATION=true`, a new account is
+  read-only until its owner clicks the emailed link. Accounts created before the upgrade count as
+  verified.
+- Set `APP_BASE_URL` to the address people open in the browser, because emailed links point there.
+
 ## Free LLM setup
 
 No paid key is needed, and M8C refuses to start with a non-free OpenRouter model (anything not ending in
@@ -258,6 +270,10 @@ cd frontend && npm run build && npm test
 | POST | `/api/v1/auth/register` | Create account → 201 with token and user; 409 duplicate; 422 weak password |
 | POST | `/api/v1/auth/login` | Email + password → token and user; 401 on any failure; 429 when rate limited |
 | GET | `/api/v1/auth/me` | Current user; 401 without a valid bearer token |
+| POST | `/api/v1/auth/forgot-password` | Email a reset link → 202 (same answer for unknown addresses); 503 without SMTP |
+| POST | `/api/v1/auth/reset-password` | `token` + new `password` → 204; 400 `invalid_link` |
+| POST | `/api/v1/auth/verify-email` | `token` → 204; 400 `invalid_link` |
+| POST | `/api/v1/auth/resend-verification` | New verification link for the signed-in user → 202 |
 | POST | `/api/v1/tasks` | Create a task → 201 |
 | GET | `/api/v1/tasks` | List: `status`, `priority` (repeatable), `q`, `due_before`, `due_after`, `workflow_id`, `sort`, `limit`, `offset` |
 | GET | `/api/v1/tasks/{id}` | One task; 404 if missing or not yours |

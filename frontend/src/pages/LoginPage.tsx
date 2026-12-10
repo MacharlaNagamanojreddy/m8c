@@ -54,6 +54,11 @@ export default function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <p className="text-right text-sm">
+          <Link to="/forgot-password" className="text-link hover:underline">
+            Forgot password?
+          </Link>
+        </p>
         <Button type="submit" variant="primary" className="w-full justify-center py-2" disabled={submitting || !email || !password}>
           {submitting ? "Signing in…" : "Sign in"}
         </Button>

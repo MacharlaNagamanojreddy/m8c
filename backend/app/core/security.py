@@ -61,6 +61,11 @@ def create_access_token(subject: uuid.UUID, extra: dict[str, Any] | None = None)
 
 
 def decode_access_token(token: str) -> uuid.UUID:
+    return decode_access_claims(token)[0]
+
+
+def decode_access_claims(token: str) -> tuple[uuid.UUID, int]:
+    """Return (user id, token version). A password reset raises the user's version."""
     settings = get_settings()
     try:
         claims = jwt.decode(
@@ -75,6 +80,6 @@ def decode_access_token(token: str) -> uuid.UUID:
     if claims.get("type") != "access":
         raise TokenError("Not an access token")
     try:
-        return uuid.UUID(claims["sub"])
+        return uuid.UUID(claims["sub"]), int(claims.get("ver", 0))
     except (ValueError, TypeError) as exc:
         raise TokenError("Invalid subject") from exc
