@@ -217,6 +217,10 @@ unavailable, and is a calm fade (no movement) for people who turned on Reduce mo
 The app icon (the ribbon "8" tile) is `frontend/public/app-logo.png`; the browser tab icon and the iOS
 home-screen icon (`favicon.png`, `apple-touch-icon.png`) are resized from it. Replace those files to rebrand.
 
+## Putting it online
+
+[DEPLOY.md](DEPLOY.md) describes a free setup on Vercel and Neon. It has not been deployed yet.
+
 ## Password reset and email verification
 
 Both use the SMTP settings in `backend/.env`.

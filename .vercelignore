@@ -1,0 +1,11 @@
+# Never upload local secrets or local-only folders.
+.env
+.env.*
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+backend/tests
+docs
