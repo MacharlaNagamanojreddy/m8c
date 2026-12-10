@@ -34,6 +34,7 @@ from app.tools.base import Providers
 from app.tools.context import unavailable_reason
 from app.tools.policy import permissions_for, toolset_for
 from app.tools.registry import ToolRegistry
+from app.tools.switches import disabled_tool_names
 
 logger = logging.getLogger(__name__)
 
@@ -214,11 +215,12 @@ def plan_workflow(
     permissions = permissions_for(user)
     allowed: set[str] = set()
     unavailable: dict[str, str] = {}
+    disabled = disabled_tool_names(db)
     for name in toolset_for(workflow):
         spec = registry.get(name)
         if spec is None:
             continue
-        reason = unavailable_reason(spec, permissions, providers)
+        reason = unavailable_reason(spec, permissions, providers, disabled)
         if reason is None:
             allowed.add(name)
         else:

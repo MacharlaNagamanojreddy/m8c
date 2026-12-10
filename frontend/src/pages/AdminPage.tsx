@@ -19,7 +19,13 @@ import { useAuth } from "../hooks/useAuth";
 import { useDebounced } from "../hooks/useDebounced";
 import { formatDateTime } from "../lib/format";
 import { toApiError } from "../services/api";
-import { listAuditLog, listUsers, updateUser } from "../services/admin";
+import {
+  listAuditLog,
+  listToolSwitches,
+  listUsers,
+  setToolSwitch,
+  updateUser,
+} from "../services/admin";
 import type { User, UserRole } from "../types/api";
 
 const PAGE_SIZE = 20;
@@ -34,7 +40,7 @@ const ROLE_TONE = {
   viewer: "warning",
 } as const;
 
-function UsersCard() {
+function UsersCard({ onChanged }: { onChanged: () => void }) {
   const { user: me } = useAuth();
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
@@ -55,6 +61,7 @@ function UsersCard() {
     try {
       await updateUser(target.id, patch);
       users.reload();
+      onChanged();
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -163,17 +170,85 @@ function UsersCard() {
   );
 }
 
+function ToolsCard({ onChanged }: { onChanged: () => void }) {
+  const tools = useAsync(listToolSwitches);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function toggle(name: string, enabled: boolean) {
+    setBusy(name);
+    setError(null);
+    try {
+      await setToolSwitch(name, enabled);
+      tools.reload();
+      onChanged();
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Tools"
+        description="Switch a tool off for everyone. It takes effect at once, including for steps already planned or approved."
+      />
+      {(tools.error || error) && (
+        <div className="p-4">
+          <ErrorBanner
+            message={error ?? tools.error!.message}
+            onRetry={tools.error ? tools.reload : undefined}
+          />
+        </div>
+      )}
+      {tools.loading && !tools.data && (
+        <div className="p-6">
+          <Skeleton className="h-24" />
+        </div>
+      )}
+      <ul className="divide-y divide-line">
+        {tools.data?.map((t) => (
+          <li
+            key={t.name}
+            className="flex items-center gap-3 px-5 py-3 text-sm"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="font-mono text-xs font-medium">{t.name}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t.locked_reason ?? t.description}
+              </p>
+            </div>
+            <Badge tone={t.enabled ? "success" : "danger"}>
+              {t.enabled ? "On" : "Off"}
+            </Badge>
+            <Button
+              variant={t.enabled ? "danger" : "secondary"}
+              disabled={!!t.locked_reason || busy === t.name}
+              onClick={() => toggle(t.name, !t.enabled)}
+              aria-label={`Switch ${t.enabled ? "off" : "on"} ${t.name}`}
+            >
+              {t.enabled ? "Switch off" : "Switch on"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 function describe(details: Record<string, unknown> | null): string {
   if (!details) return "";
   const text = JSON.stringify(details);
   return text.length > 140 ? `${text.slice(0, 140)}…` : text;
 }
 
-function AuditCard() {
+function AuditCard({ version }: { version: number }) {
   const [offset, setOffset] = useState(0);
   const log = useAsync(
     () => listAuditLog({ limit: PAGE_SIZE, offset }),
-    [offset],
+    [offset, version],
   );
   const page = log.data;
   return (
@@ -225,6 +300,8 @@ function AuditCard() {
 }
 
 export default function AdminPage() {
+  // Bumped after a change elsewhere on the page, so the audit log shows it without a reload.
+  const [version, setVersion] = useState(0);
   return (
     <>
       <PageHeader
@@ -234,8 +311,9 @@ export default function AdminPage() {
         description="Manage who can do what, and see what has happened."
       />
       <div className="space-y-6">
-        <UsersCard />
-        <AuditCard />
+        <UsersCard onChanged={() => setVersion((v) => v + 1)} />
+        <ToolsCard onChanged={() => setVersion((v) => v + 1)} />
+        <AuditCard version={version} />
       </div>
     </>
   );

@@ -13,6 +13,7 @@ from app.models.base import (
     WorkflowStatus,
     WorkflowType,
 )
+from app.models.disabled_tool import DisabledTool
 from app.models.task import Task
 from app.models.tool_execution import ToolExecution
 from app.models.user import User
@@ -23,6 +24,7 @@ __all__ = [
     "ApprovalRequest",
     "ApprovalStatus",
     "AuditLog",
+    "DisabledTool",
     "StepStatus",
     "Task",
     "TaskPriority",

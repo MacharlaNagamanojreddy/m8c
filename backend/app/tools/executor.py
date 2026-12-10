@@ -24,7 +24,6 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 
 from app.approvals.manager import arguments_digest, create_approval_request
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models import ApprovalRequest, ApprovalStatus, ToolExecution, ToolExecutionStatus
 from app.services import audit
@@ -32,6 +31,7 @@ from app.services.events import record_event
 from app.services.workflows import get_owned_workflow
 from app.tools.base import ToolContext, ToolError, ToolSpec
 from app.tools.registry import ToolRegistry
+from app.tools.switches import disabled_tool_names
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +183,7 @@ def _refusal(spec: ToolSpec | None, ctx: ToolContext, tool_name: str) -> tuple[s
     """(code, message) if this call must not run, else None."""
     if spec is None:
         return "unknown_tool", f"There is no tool named {tool_name!r}."
-    if spec.name in get_settings().disabled_tools:
+    if spec.name in disabled_tool_names(ctx.db):
         return "tool_disabled", f"The {spec.name} tool is disabled by the administrator."
     if ctx.allowed_tools is not None and spec.name not in ctx.allowed_tools:
         return "tool_not_allowed", f"{spec.name} is not available in this kind of workflow."

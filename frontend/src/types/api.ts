@@ -199,3 +199,10 @@ export interface AuditEntry {
   details: Record<string, unknown> | null;
   ip_address: string | null;
 }
+
+export interface AdminTool {
+  name: string;
+  description: string;
+  enabled: boolean;
+  locked_reason: string | null;
+}

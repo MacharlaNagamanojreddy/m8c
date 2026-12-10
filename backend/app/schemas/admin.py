@@ -28,3 +28,17 @@ class AuditEntry(BaseModel):
     entity_id: uuid.UUID | None
     details: dict[str, Any] | None
     ip_address: str | None
+
+
+class AdminTool(BaseModel):
+    name: str
+    description: str
+    enabled: bool
+    # Why the switch cannot be used (safety control, or set on the server), if it cannot.
+    locked_reason: str | None = None
+
+
+class AdminToolUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool

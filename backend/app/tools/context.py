@@ -36,10 +36,13 @@ def build_context(
 
 
 def unavailable_reason(
-    spec: ToolSpec, permissions: frozenset[str], providers: Providers
+    spec: ToolSpec,
+    permissions: frozenset[str],
+    providers: Providers,
+    disabled: frozenset[str],
 ) -> str | None:
     """Why this tool cannot run for this user right now, or None if it can."""
-    if spec.name in get_settings().disabled_tools:
+    if spec.name in disabled:
         return "Disabled by the administrator."
     if spec.permission not in permissions:
         return "Your account does not have permission to use this tool."

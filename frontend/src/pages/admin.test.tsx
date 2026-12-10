@@ -35,6 +35,23 @@ const entry: AuditEntry = {
 function mockApi(me: User) {
   vi.spyOn(api, "get").mockImplementation(async (url: string) => {
     if (url === "/auth/me") return { data: me };
+    if (url === "/admin/tools")
+      return {
+        data: [
+          {
+            name: "send_email",
+            description: "Send an email",
+            enabled: true,
+            locked_reason: null,
+          },
+          {
+            name: "request_human_approval",
+            description: "Ask a person",
+            enabled: true,
+            locked_reason: "This is a safety control.",
+          },
+        ],
+      };
     if (url === "/admin/users") return { data: pageOf([admin, other]) };
     if (url === "/admin/audit-log") return { data: pageOf([entry]) };
     if (url === "/tasks" || url === "/workflows") return { data: pageOf([]) };
@@ -71,6 +88,25 @@ describe("Admin page", () => {
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(`/admin/users/${other.id}`, {
         role: "viewer",
+      }),
+    );
+  });
+
+  it("switches a tool off, and keeps safety controls locked", async () => {
+    mockApi(admin);
+    const patch = vi.spyOn(api, "patch").mockResolvedValue({ data: {} });
+    renderApp("/admin", { signedIn: true });
+    expect(
+      await screen.findByRole("button", {
+        name: "Switch off request_human_approval",
+      }),
+    ).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Switch off send_email" }),
+    );
+    await waitFor(() =>
+      expect(patch).toHaveBeenCalledWith("/admin/tools/send_email", {
+        enabled: false,
       }),
     );
   });

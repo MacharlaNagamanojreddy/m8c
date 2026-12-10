@@ -38,7 +38,7 @@ creating a record), then continues from saved state once you decide.
 - **Private by default.** Every record is owned by its user, other users get 404, and web content is
   treated as untrusted data, not instructions.
 - **Roles.** `user` works with their own data, `viewer` is strictly read-only, and `admin` manages
-  accounts and reads the audit log. The API enforces it; the UI only mirrors it.
+  accounts and tools and reads the audit log. The API enforces it; the UI only mirrors it.
 - **Durable.** Workflow state is checkpointed in PostgreSQL and can be recovered.
 
 ## Quick start (Docker)
@@ -290,6 +290,8 @@ cd frontend && npm run build && npm test
 | GET | `/api/v1/admin/users` | List accounts (`q` searches name and email); 403 `admin_required` for anyone else |
 | PATCH | `/api/v1/admin/users/{id}` | Change `role` and/or `is_active`. An admin cannot change their own account (409), so there is always one |
 | GET | `/api/v1/admin/audit-log` | The audit trail, newest first (`action` filter) |
+| GET | `/api/v1/admin/tools` | Tool switches |
+| PATCH | `/api/v1/admin/tools/{name}` | Switch a tool off or on for everyone (`enabled`). Takes effect at once, even for approved steps. 409 `tool_locked` for the approval safety tool and for tools in `DISABLED_TOOLS` |
 
 Nobody can promote themselves through the API, and sign-up always creates a `user`. Create the first
 admin on the server:

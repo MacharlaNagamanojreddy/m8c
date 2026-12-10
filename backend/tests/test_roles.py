@@ -6,8 +6,12 @@ import pytest
 from sqlalchemy import select
 
 from app.cli import set_role
-from app.models import AuditLog, Task, User, UserRole, Workflow
+from app.core.config import get_settings
+from app.models import AuditLog, Task, ToolExecutionStatus, User, UserRole, Workflow
+from app.tools.context import build_context
+from app.tools.executor import execute_tool
 from app.tools.policy import permissions_for
+from app.tools.registry import get_registry
 from tests.factories import auth_headers, make_user
 
 
@@ -191,3 +195,60 @@ def test_cli_set_role(db, monkeypatch, member):
     assert db.get(User, member.id).role == UserRole.ADMIN
     with pytest.raises(SystemExit):
         set_role("nobody@example.com", UserRole.ADMIN)
+
+
+def test_admin_switches_a_tool_off_and_on_for_everyone(db, db_client, admin, member):
+    headers = auth_headers(admin)
+
+    def seen_by_member():
+        tools = db_client.get("/api/v1/tools", headers=auth_headers(member)).json()
+        return next(t for t in tools if t["name"] == "create_task")
+
+    assert seen_by_member()["available"] is True
+    r = db_client.patch("/api/v1/admin/tools/create_task", json={"enabled": False}, headers=headers)
+    assert r.status_code == 200 and r.json()["enabled"] is False
+    assert seen_by_member() == seen_by_member() | {
+        "available": False,
+        "unavailable_reason": "Disabled by the administrator.",
+    }
+    # The executor itself refuses the call, so an already planned or approved step cannot run it.
+    result = execute_tool(get_registry(), build_context(db, member), "create_task", {"title": "x"})
+    assert result.status == ToolExecutionStatus.BLOCKED
+
+    r = db_client.patch("/api/v1/admin/tools/create_task", json={"enabled": True}, headers=headers)
+    assert r.json()["enabled"] is True and seen_by_member()["available"] is True
+    actions = db.scalars(select(AuditLog.action).where(AuditLog.entity_type == "tool")).all()
+    assert sorted(actions) == ["admin.tool_disabled", "admin.tool_enabled"]
+
+
+def test_tool_switches_are_admin_only_and_guarded(db_client, admin, member, viewer):
+    for who in (member, viewer):
+        assert db_client.get("/api/v1/admin/tools", headers=auth_headers(who)).status_code == 403
+        r = db_client.patch(
+            "/api/v1/admin/tools/create_task", json={"enabled": False}, headers=auth_headers(who)
+        )
+        assert r.status_code == 403
+    headers = auth_headers(admin)
+    r = db_client.patch(
+        "/api/v1/admin/tools/request_human_approval", json={"enabled": False}, headers=headers
+    )
+    assert r.status_code == 409 and r.json()["error"]["code"] == "tool_locked"
+    r = db_client.patch("/api/v1/admin/tools/nope", json={"enabled": False}, headers=headers)
+    assert r.status_code == 404
+
+
+def test_server_disabled_tools_cannot_be_switched_on_in_the_app(db_client, admin, monkeypatch):
+    monkeypatch.setenv("DISABLED_TOOLS", "send_email")
+    get_settings.cache_clear()
+    try:
+        headers = auth_headers(admin)
+        tools = db_client.get("/api/v1/admin/tools", headers=headers).json()
+        send = next(t for t in tools if t["name"] == "send_email")
+        assert send["enabled"] is False and "server" in send["locked_reason"]
+        r = db_client.patch(
+            "/api/v1/admin/tools/send_email", json={"enabled": True}, headers=headers
+        )
+        assert r.status_code == 409
+    finally:
+        monkeypatch.delenv("DISABLED_TOOLS")
+        get_settings.cache_clear()
