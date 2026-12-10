@@ -252,3 +252,41 @@ def test_server_disabled_tools_cannot_be_switched_on_in_the_app(db_client, admin
     finally:
         monkeypatch.delenv("DISABLED_TOOLS")
         get_settings.cache_clear()
+
+
+def test_role_counts_and_role_filter(db_client, admin, member, viewer):
+    headers = auth_headers(admin)
+    counts = {
+        r["role"]: r["count"] for r in db_client.get("/api/v1/admin/roles", headers=headers).json()
+    }
+    assert counts["admin"] >= 1 and counts["viewer"] >= 1 and counts["user"] >= 1
+    found = db_client.get("/api/v1/admin/users", params={"role": "viewer"}, headers=headers).json()
+    assert {u["role"] for u in found["items"]} == {"viewer"}
+
+
+def test_admin_sees_one_users_data_and_the_view_is_audited(db, db_client, admin, member, viewer):
+    db.add_all(
+        [
+            Task(owner_id=member.id, title="Member's task"),
+            Workflow(owner_id=member.id, title="Member's flow", request="Draft a note"),
+            Task(owner_id=viewer.id, title="Someone else's"),
+        ]
+    )
+    db.flush()
+    r = db_client.get(f"/api/v1/admin/users/{member.id}", headers=auth_headers(admin))
+    assert r.status_code == 200
+    body = r.json()
+    assert (body["task_count"], body["workflow_count"], body["pending_approvals"]) == (1, 1, 0)
+    assert [t["title"] for t in body["tasks"]] == ["Member's task"]
+    assert body["workflows"][0]["request"] == "Draft a note"
+    assert "hashed_password" not in r.text
+    seen = db.scalar(select(AuditLog).where(AuditLog.action == "admin.user_viewed"))
+    assert seen.user_id == admin.id and seen.entity_id == member.id
+
+
+def test_only_admins_see_other_users_data(db_client, admin, member, viewer):
+    for who in (member, viewer):
+        for path in (f"/api/v1/admin/users/{admin.id}", "/api/v1/admin/roles"):
+            assert db_client.get(path, headers=auth_headers(who)).status_code == 403
+    missing = db_client.get(f"/api/v1/admin/users/{uuid.uuid4()}", headers=auth_headers(admin))
+    assert missing.status_code == 404

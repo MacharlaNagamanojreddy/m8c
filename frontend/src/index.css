@@ -325,3 +325,46 @@
   from { opacity: 0; transform: translateY(18px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* Dropdown lists. The native popup is drawn by the operating system and ignores the app's theme,
+   so browsers that support it render the list from these styles; others keep the native one.
+   Unlayered so that it wins over the `appearance-none` utility on the control. */
+@supports (appearance: base-select) {
+  select,
+  select::picker(select) {
+    appearance: base-select;
+  }
+  /* SelectField draws its own chevron. */
+  select::picker-icon {
+    display: none;
+  }
+  select::picker(select) {
+    margin-block: 6px;
+    min-width: anchor-size(width);
+    padding: 6px;
+    border: 1px solid var(--c-line);
+    border-radius: 16px;
+    background: #0c1226;
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.45);
+  }
+  [data-theme="light"] select::picker(select) {
+    background: #fff;
+    box-shadow: 0 18px 50px rgb(14 22 48 / 0.16);
+  }
+  select option {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--c-ink);
+    cursor: pointer;
+  }
+  select option:hover,
+  select option:focus-visible {
+    background: color-mix(in srgb, var(--color-brand-500) 22%, transparent);
+    outline: none;
+  }
+  select option:checked {
+    background: color-mix(in srgb, var(--color-brand-500) 32%, transparent);
+    font-weight: 600;
+  }
+}

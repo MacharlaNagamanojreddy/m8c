@@ -1,5 +1,6 @@
 import { Search, UserCog } from "lucide-react";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { SelectField } from "../components/fields";
 import {
@@ -20,6 +21,7 @@ import { useDebounced } from "../hooks/useDebounced";
 import { formatDateTime } from "../lib/format";
 import { toApiError } from "../services/api";
 import {
+  countRoles,
   listAuditLog,
   listToolSwitches,
   listUsers,
@@ -40,14 +42,106 @@ const ROLE_TONE = {
   viewer: "warning",
 } as const;
 
-function UsersCard({ onChanged }: { onChanged: () => void }) {
+const ROLE_INFO: { role: UserRole; title: string; can: string[] }[] = [
+  {
+    role: "admin",
+    title: "Admin",
+    can: [
+      "Everything a user can",
+      "See every account and its data (read-only)",
+      "Change roles, deactivate, switch tools",
+      "Read the audit log",
+    ],
+  },
+  {
+    role: "user",
+    title: "User",
+    can: [
+      "Create and run workflows",
+      "Approve or reject own actions",
+      "Manage own tasks",
+      "Sees only own data",
+    ],
+  },
+  {
+    role: "viewer",
+    title: "Viewer",
+    can: [
+      "Read own tasks and workflows",
+      "Cannot create, run or approve",
+      "Cannot change anything",
+    ],
+  },
+];
+
+function RolesSection({
+  selected,
+  onSelect,
+  version,
+}: {
+  selected: UserRole | null;
+  onSelect: (role: UserRole | null) => void;
+  version: number;
+}) {
+  const counts = useAsync(countRoles, [version]);
+  const countOf = (role: UserRole) =>
+    counts.data?.find((c) => c.role === role)?.count;
+  return (
+    <section aria-label="Roles">
+      {counts.error && (
+        <ErrorBanner message={counts.error.message} onRetry={counts.reload} />
+      )}
+      <div className="grid gap-4 md:grid-cols-3">
+        {ROLE_INFO.map(({ role, title, can }) => (
+          <button
+            key={role}
+            type="button"
+            aria-pressed={selected === role}
+            aria-label={`Show ${title} accounts`}
+            onClick={() => onSelect(selected === role ? null : role)}
+            className={cn(
+              "glass rounded-3xl p-5 text-left transition hover:-translate-y-0.5",
+              selected === role && "ring-2 ring-brand-400",
+            )}
+          >
+            <span className="flex items-center justify-between">
+              <Badge tone={ROLE_TONE[role]}>{title}</Badge>
+              <span className="text-2xl font-semibold">
+                {countOf(role) ?? "–"}
+              </span>
+            </span>
+            <ul className="mt-3 space-y-1 text-xs text-ink-muted">
+              {can.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function UsersCard({
+  role,
+  onChanged,
+}: {
+  role: UserRole | null;
+  onChanged: () => void;
+}) {
   const { user: me } = useAuth();
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
   const q = useDebounced(search.trim(), 300);
   const users = useAsync(
-    () => listUsers({ q: q || undefined, limit: PAGE_SIZE, offset }),
-    [q, offset],
+    () =>
+      listUsers({
+        q: q || undefined,
+        role: role ?? undefined,
+        limit: PAGE_SIZE,
+        offset,
+      }),
+    [q, role, offset],
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -137,6 +231,13 @@ function UsersCard({ onChanged }: { onChanged: () => void }) {
               </div>
               {!u.is_active && <Badge tone="danger">Deactivated</Badge>}
               <Badge tone={ROLE_TONE[u.role]}>{u.role}</Badge>
+              <Link
+                to={`/admin/users/${u.id}`}
+                className="btn-glass rounded-xl px-4 py-2 text-sm font-medium text-ink"
+                aria-label={`View ${u.email}`}
+              >
+                View
+              </Link>
               <SelectField
                 label={`Role for ${u.email}`}
                 srOnlyLabel
@@ -302,6 +403,7 @@ function AuditCard({ version }: { version: number }) {
 export default function AdminPage() {
   // Bumped after a change elsewhere on the page, so the audit log shows it without a reload.
   const [version, setVersion] = useState(0);
+  const [role, setRole] = useState<UserRole | null>(null);
   return (
     <>
       <PageHeader
@@ -311,7 +413,13 @@ export default function AdminPage() {
         description="Manage who can do what, and see what has happened."
       />
       <div className="space-y-6">
-        <UsersCard onChanged={() => setVersion((v) => v + 1)} />
+        <RolesSection selected={role} onSelect={setRole} version={version} />
+        {/* Keyed by the filter, so picking a role starts again at the first page. */}
+        <UsersCard
+          key={role ?? "all"}
+          role={role}
+          onChanged={() => setVersion((v) => v + 1)}
+        />
         <ToolsCard onChanged={() => setVersion((v) => v + 1)} />
         <AuditCard version={version} />
       </div>

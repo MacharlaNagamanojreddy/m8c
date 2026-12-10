@@ -209,3 +209,18 @@ export interface AdminTool {
   enabled: boolean;
   locked_reason: string | null;
 }
+
+export interface RoleCount {
+  role: UserRole;
+  count: number;
+}
+
+export interface UserDetail {
+  user: User;
+  task_count: number;
+  workflow_count: number;
+  pending_approvals: number;
+  tasks: Task[];
+  workflows: (WorkflowSummary & { request: string })[];
+  activity: AuditEntry[];
+}

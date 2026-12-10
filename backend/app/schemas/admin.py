@@ -5,6 +5,9 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 from app.models import UserRole
+from app.schemas.auth import UserRead
+from app.schemas.task import TaskRead
+from app.schemas.workflow import WorkflowSummary
 
 
 class AdminUserUpdate(BaseModel):
@@ -42,3 +45,24 @@ class AdminToolUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     enabled: bool
+
+
+class RoleCount(BaseModel):
+    role: UserRole
+    count: int
+
+
+class AdminWorkflow(WorkflowSummary):
+    request: str
+
+
+class UserDetail(BaseModel):
+    """Everything one account owns, read-only. Lists hold the newest items; counts are totals."""
+
+    user: UserRead
+    task_count: int
+    workflow_count: int
+    pending_approvals: int
+    tasks: list[TaskRead]
+    workflows: list[AdminWorkflow]
+    activity: list[AuditEntry]

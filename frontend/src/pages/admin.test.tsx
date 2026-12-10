@@ -52,6 +52,44 @@ function mockApi(me: User) {
           },
         ],
       };
+    if (url === "/admin/roles")
+      return {
+        data: [
+          { role: "admin", count: 1 },
+          { role: "user", count: 4 },
+          { role: "viewer", count: 2 },
+        ],
+      };
+    if (url === `/admin/users/${other.id}`)
+      return {
+        data: {
+          user: other,
+          task_count: 1,
+          workflow_count: 1,
+          pending_approvals: 0,
+          tasks: [
+            {
+              id: "t1",
+              title: "Bob's task",
+              description: null,
+              priority: "medium",
+              status: "todo",
+              due_at: null,
+            },
+          ],
+          workflows: [
+            {
+              id: "w1",
+              title: "Bob's flow",
+              workflow_type: "general",
+              status: "draft",
+              created_at: "2026-12-09T10:00:00Z",
+              request: "Draft a note",
+            },
+          ],
+          activity: [],
+        },
+      };
     if (url === "/admin/users") return { data: pageOf([admin, other]) };
     if (url === "/admin/audit-log") return { data: pageOf([entry]) };
     if (url === "/tasks" || url === "/workflows") return { data: pageOf([]) };
@@ -109,6 +147,32 @@ describe("Admin page", () => {
         enabled: false,
       }),
     );
+  });
+
+  it("shows the roles with their counts and filters accounts by role", async () => {
+    mockApi(admin);
+    renderApp("/admin", { signedIn: true });
+    const viewers = await screen.findByRole("button", {
+      name: "Show Viewer accounts",
+    });
+    await waitFor(() => expect(viewers).toHaveTextContent("2"));
+    fireEvent.click(viewers);
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith("/admin/users", {
+        params: expect.objectContaining({ role: "viewer" }),
+      }),
+    );
+  });
+
+  it("opens a read-only view of one user's tasks and workflows", async () => {
+    mockApi(admin);
+    renderApp("/admin", { signedIn: true });
+    fireEvent.click(
+      await screen.findByRole("link", { name: `View ${other.email}` }),
+    );
+    expect(await screen.findByText("Bob's task")).toBeInTheDocument();
+    expect(screen.getByText("Bob's flow")).toBeInTheDocument();
+    expect(screen.getByText("Draft a note")).toBeInTheDocument();
   });
 
   it("hides the page and its nav link from everyone else", async () => {

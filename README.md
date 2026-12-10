@@ -35,8 +35,9 @@ creating a record), then continues from saved state once you decide.
   pick tools that are not allowed or skip an approval.
 - **Honest results.** If no provider is configured, a step says so. An email is never reported as
   sent without the provider's confirmation.
-- **Private by default.** Every record is owned by its user, other users get 404, and web content is
-  treated as untrusted data, not instructions.
+- **Private by default.** Every record is owned by its user and other users get 404. Only an admin
+  can read another account's data, read-only, and each look is written to the audit log. Web content
+  is treated as untrusted data, not instructions.
 - **Roles.** `user` works with their own data, `viewer` is strictly read-only, and `admin` manages
   accounts and tools and reads the audit log. The API enforces it; the UI only mirrors it.
 - **Durable.** Workflow state is checkpointed in PostgreSQL and can be recovered.
@@ -303,11 +304,13 @@ cd frontend && npm run build && npm test
 |---|---|
 | `user` (default) | Everything on their own data; sensitive actions still need their approval |
 | `viewer` | Read their own workflows, tasks and approvals. Every change returns 403 `read_only_account` |
-| `admin` | Everything a user can, plus the Admin page and the `/admin` endpoints below |
+| `admin` | Everything a user can, plus the Admin page: role overview, every account and its tasks and workflows (read-only), tool switches and the audit log |
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/api/v1/admin/users` | List accounts (`q` searches name and email); 403 `admin_required` for anyone else |
+| GET | `/api/v1/admin/roles` | Number of accounts per role |
+| GET | `/api/v1/admin/users/{id}` | One account with its tasks, workflows and activity, read-only; audited as `admin.user_viewed` |
 | PATCH | `/api/v1/admin/users/{id}` | Change `role` and/or `is_active`. An admin cannot change their own account (409), so there is always one |
 | GET | `/api/v1/admin/audit-log` | The audit trail, newest first (`action` filter) |
 | GET | `/api/v1/admin/tools` | Tool switches |

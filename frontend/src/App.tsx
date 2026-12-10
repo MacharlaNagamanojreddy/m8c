@@ -3,6 +3,7 @@ import { Route, Routes } from "react-router";
 import { GuestOnly, RequireAdmin, RequireAuth } from "./auth/guards";
 import AppLayout from "./layouts/AppLayout";
 import AdminPage from "./pages/AdminPage";
+import AdminUserPage from "./pages/AdminUserPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="settings" element={<SettingsPage />} />
           <Route element={<RequireAdmin />}>
             <Route path="admin" element={<AdminPage />} />
+            <Route path="admin/users/:userId" element={<AdminUserPage />} />
           </Route>
           <Route path="*" element={<NotFoundPage />} />
         </Route>
