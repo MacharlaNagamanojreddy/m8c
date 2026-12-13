@@ -12,6 +12,8 @@
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 [![CI](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml/badge.svg)](https://github.com/MacharlaNagamanojreddy/m8c/actions/workflows/ci.yml)
 
+[What it does](#what-it-does) · [Quick start](#quick-start-docker) · [Screenshots](#screenshots) · [Architecture](#architecture) · [API](#api) · [Build log](#build-log)
+
 Type a request in plain language. M8C plans the work, runs it step by step with a small set of
 guarded tools, **stops and asks you before anything sensitive happens** (sending an email,
 creating a record), then continues from saved state once you decide.
